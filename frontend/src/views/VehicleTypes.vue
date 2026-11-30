@@ -16,7 +16,7 @@ const IDENTIFIERS = [
 const formOpen = ref(false);
 const page = ref(1);
 const editingId = ref(null);
-const editForm = ref({ name: "", identifier: "" });
+const editForm = ref({ name: "", identifier: "", requiresCDL: false });
 const editError = ref("");
 const saving = ref(false);
 
@@ -30,6 +30,7 @@ const {
 const headers = [
   { title: "Name", key: "name", sortable: false, nowrap: true },
   { title: "Identifier", key: "identifier", sortable: false, nowrap: true },
+  { title: "Requires CDL", key: "requiresCDL", sortable: false, align: "center" },
   { title: "Actions", key: "actions", sortable: false, align: "end", nowrap: true },
 ];
 
@@ -41,7 +42,11 @@ const openCreate = () => {
 
 const startEdit = (vehicleType) => {
   editingId.value = vehicleType.id;
-  editForm.value = { name: vehicleType.name, identifier: vehicleType.identifier };
+  editForm.value = {
+    name: vehicleType.name,
+    identifier: vehicleType.identifier,
+    requiresCDL: vehicleType.requiresCDL === true,
+  };
   editError.value = "";
 };
 
@@ -61,6 +66,7 @@ const saveEdit = async () => {
 
   const name = editForm.value.name.trim();
   const identifier = editForm.value.identifier;
+  const requiresCDL = editForm.value.requiresCDL === true;
   editError.value = "";
 
   if (!name || !identifier) {
@@ -84,7 +90,7 @@ const saveEdit = async () => {
   saving.value = true;
 
   try {
-    await vehicleTypeServices.updateVehicleType(editingId.value, { name, identifier });
+    await vehicleTypeServices.updateVehicleType(editingId.value, { name, identifier, requiresCDL });
     editingId.value = null;
     await getVehicleTypes();
   } catch (saveError) {
@@ -160,6 +166,22 @@ onMounted(getVehicleTypes);
             hide-details
           />
           <span v-else>{{ item.identifier }}</span>
+        </template>
+
+        <template #[`item.requiresCDL`]="{ item }">
+          <v-checkbox-btn
+            v-if="editingId === item.id"
+            v-model="editForm.requiresCDL"
+            aria-label="Requires CDL"
+            color="primary"
+          />
+          <v-checkbox-btn
+            v-else
+            :model-value="item.requiresCDL === true"
+            disabled
+            readonly
+            aria-label="Requires CDL"
+          />
         </template>
 
         <template #[`item.actions`]="{ item }">

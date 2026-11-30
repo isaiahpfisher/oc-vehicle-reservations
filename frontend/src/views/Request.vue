@@ -389,7 +389,7 @@ const saveVehicles = async (vehicleIds) => {
         </SectionCard>
 
         <SectionCard title="Drivers" subtitle="Only approved drivers with a current license are listed.">
-          <DriversField v-model="driverIds" :options="driverOptions" />
+          <DriversField v-model="driverIds" :options="driverOptions" :number-of-people="trip.numberOfPeople" />
         </SectionCard>
 
         <div class="create-actions">
@@ -562,7 +562,13 @@ const saveVehicles = async (vehicleIds) => {
 
         <v-form ref="driversFormRef" @submit.prevent="saveSection('drivers')">
           <SectionCard title="Drivers" :subtitle="canEdit ? 'Only approved drivers with a current license are listed.' : ''">
-            <DriversField v-model="driverIds" :options="driverOptions" :readonly="!canEdit" :drivers="request.drivers" />
+            <DriversField
+              v-model="driverIds"
+              :options="driverOptions"
+              :readonly="!canEdit"
+              :drivers="request.drivers"
+              :number-of-people="trip.numberOfPeople"
+            />
             <v-alert
               v-for="{ driver, problem } in driverWarnings"
               :key="`${driver.id}-${problem.type}`"

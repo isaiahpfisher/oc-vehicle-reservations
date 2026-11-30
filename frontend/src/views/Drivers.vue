@@ -35,6 +35,7 @@ const headers = [
   { title: "Status", key: "status", sortable: false },
   { title: "Phone Number", key: "phoneNumber", sortable: false, nowrap: true },
   { title: "License Expiration", key: "licenseExpirationDate", sortable: false, nowrap: true },
+  { title: "CDL", key: "hasCDL", sortable: false, align: "center" },
   { title: "Actions", key: "actions", sortable: false, align: "end", nowrap: true },
 ];
 
@@ -138,6 +139,10 @@ onMounted(getDrivers);
             {{ item.licenseExpirationDate }}
           </v-chip>
           <template v-else>{{ item.licenseExpirationDate }}</template>
+        </template>
+
+        <template #[`item.hasCDL`]="{ item }">
+          <v-checkbox-btn :model-value="item.hasCDL === true" disabled readonly aria-label="CDL" />
         </template>
 
         <template #[`item.actions`]="{ item }">

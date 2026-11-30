@@ -13,7 +13,7 @@ const IDENTIFIERS = [
   { title: "Serial", value: "Serial" },
 ];
 
-const form = ref({ name: "", identifier: "" });
+const form = ref({ name: "", identifier: "", requiresCDL: false });
 const formError = ref("");
 const saving = ref(false);
 
@@ -22,7 +22,7 @@ watch(open, (isOpen) => {
     return;
   }
 
-  form.value = { name: "", identifier: "" };
+  form.value = { name: "", identifier: "", requiresCDL: false };
   formError.value = "";
 });
 
@@ -54,7 +54,7 @@ const submit = async () => {
   saving.value = true;
 
   try {
-    await props.save({ name, identifier });
+    await props.save({ name, identifier, requiresCDL: form.value.requiresCDL === true });
     open.value = false;
   } catch (error) {
     formError.value = error.response?.data?.message || "Failed to save vehicle type.";
@@ -79,6 +79,7 @@ const submit = async () => {
       <v-card-text>
         <v-text-field v-model="form.name" label="Name" density="comfortable" />
         <v-select v-model="form.identifier" label="Identifier" :items="IDENTIFIERS" clearable density="comfortable" />
+        <v-checkbox v-model="form.requiresCDL" label="Requires CDL?" color="primary" density="compact" hide-details />
         <v-alert v-if="formError" type="error" density="compact" class="mt-2">{{ formError }}</v-alert>
       </v-card-text>
     </v-card>

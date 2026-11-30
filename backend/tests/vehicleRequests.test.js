@@ -330,9 +330,10 @@ describe("Feature 8 — Vehicle Request Management", () => {
       const response = await request(app).get("/api/drivers/selectable").set(headers);
 
       expect(response.status).toBe(200);
+      // Feature 22 (US-22.3): selectable drivers include hasCDL.
       expect(response.body).toEqual([
-        { id: fx.dana.id, firstName: "Dana", lastName: "Driver" },
-        { id: fx.sam.id, firstName: "Sam", lastName: "Wheel" },
+        { id: fx.dana.id, firstName: "Dana", lastName: "Driver", hasCDL: false },
+        { id: fx.sam.id, firstName: "Sam", lastName: "Wheel", hasCDL: false },
       ]);
       expect((await request(app).get("/api/drivers/selectable")).status).toBe(401);
     });
@@ -424,7 +425,8 @@ describe("Feature 8 — Vehicle Request Management", () => {
 
       const { body: seen } = await request(app).get(`/api/requests/${created.body.id}`).set(requester.headers);
 
-      expect(seen.drivers).toEqual([{ id: fx.dana.id, firstName: "Dana", lastName: "Driver" }]);
+      // Feature 22 (US-22.3): request drivers include hasCDL, and still omit license and phone.
+      expect(seen.drivers).toEqual([{ id: fx.dana.id, firstName: "Dana", lastName: "Driver", hasCDL: false }]);
       expect(seen.vehicles[0]).toMatchObject({ universityId: "V-1", passengerCapacity: 12, vehicleType: { name: "Van" } });
       expect(seen.vehicles[0]).not.toHaveProperty("identifier");
     });
@@ -776,6 +778,30 @@ describe("Feature 8 — Vehicle Request Management", () => {
       const row = await db.vehicleRequest.findByPk(created.body.id);
       expect(row.approverId).toBeNull();
       expect(row.status).toBe("awaiting_vehicle");
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  describe("US-22.5 — List vehicles that the selected drivers are permitted to drive on vehicle request", () => {
+    it("Admin or area admin user requests to update a request to have a vehicle with type that requires a CDL when no driver has a CDL", async () => {
+      const requester = await signIn();
+      const admin = await signInWithRoles(["admin"], "admin@example.com");
+      const busType = await db.vehicleType.findOne({ where: { name: "Bus" } });
+      await busType.update({ requiresCDL: true });
+      await fx.dana.update({ hasCDL: false });
+      const created = await create(requester.headers);
+
+      const response = await update(admin.headers, created.body.id, {
+        drivers: [fx.dana.id],
+        vehicles: [fx.bus1.id],
+        purpose: "Away game",
+        numberOfPeople: 9,
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.drivers.map(({ id, hasCDL }) => ({ id, hasCDL }))).toEqual([{ id: fx.dana.id, hasCDL: false }]);
+      expect(response.body.vehicles.map(({ id }) => id)).toEqual([fx.bus1.id]);
     });
   });
 });

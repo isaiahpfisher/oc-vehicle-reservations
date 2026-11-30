@@ -1,6 +1,6 @@
 # API Reference
 
-**Status:** Feature 1 auth, Feature 2 area routes, Feature 3 user and role routes, Feature 4 vehicle type routes, Feature 5 vehicle routes, Feature 6 destination routes, Feature 7 driver routes, Feature 8 vehicle request routes, Feature 9 mileage log routes, Feature 10 issue report routes, Feature 11 maintenance need routes, and Feature 12 service type routes are in force, with Feature 18 vehicle status added to existing responses; the starter-kit course routes are removed. Mount path defaults to `/api` (see `backend/server.js`).
+**Status:** Feature 1 auth, Feature 2 area routes, Feature 3 user and role routes, Feature 4 vehicle type routes, Feature 5 vehicle routes, Feature 6 destination routes, Feature 7 driver routes, Feature 8 vehicle request routes, Feature 9 mileage log routes, Feature 10 issue report routes, Feature 11 maintenance need routes, and Feature 12 service type routes are in force, with Feature 18 vehicle status and Feature 22 CDL fields added to existing responses; the starter-kit course routes are removed. Mount path defaults to `/api` (see `backend/server.js`).
 
 ## Authentication
 
@@ -91,11 +91,11 @@ Creating, editing, and deleting vehicle types requires `admin`. Reading them als
 | ------ | -------- | ---- | ------- |
 | `GET` | `/api/vehicle-types` | Admin or area admin | `200` array of vehicle types, ordered by `name`. |
 | `GET` | `/api/vehicle-types/:vehicleTypeId` | Admin or area admin | `200` with one vehicle type. |
-| `POST` | `/api/vehicle-types` | Admin | `201` with the created vehicle type. Body is `{ "name": "Bus", "identifier": "VIN" }`. |
+| `POST` | `/api/vehicle-types` | Admin | `201` with the created vehicle type. Body is `{ "name": "Bus", "identifier": "VIN", "requiresCDL": true }`. `requiresCDL` may be omitted. |
 | `PUT` | `/api/vehicle-types/:vehicleTypeId` | Admin | `200` with the updated vehicle type. A field omitted from the body keeps its stored value. |
 | `DELETE` | `/api/vehicle-types/:vehicleTypeId` | Admin | `200`. The vehicle type row is removed. A type that still has vehicles is `400`. |
 
-Success body: `{ "id", "name", "identifier", "createdAt", "updatedAt" }`.
+Success body: `{ "id", "name", "identifier", "requiresCDL", "createdAt", "updatedAt" }`. `requiresCDL` is boolean. Only JSON `true` is stored as true. Omitted on create, `null`, and any other value are stored as `false`. Omitted on update keeps the stored value (Feature 22).
 
 | Condition | Status | Body |
 | --------- | ------ | ---- |
@@ -198,18 +198,18 @@ Every route requires a Bearer token. Every route except `GET /api/drivers/select
 | Method | Endpoint | Auth | Success |
 | ------ | -------- | ---- | ------- |
 | `GET` | `/api/drivers` | Admin or area admin | `200` array of drivers, ordered by last name, then first name. |
-| `GET` | `/api/drivers/selectable` | Bearer | `200` array of `{ id, firstName, lastName }` for `approved` drivers whose license expires today or later, ordered the same way. |
+| `GET` | `/api/drivers/selectable` | Bearer | `200` array of `{ id, firstName, lastName, hasCDL }` for `approved` drivers whose license expires today or later, ordered the same way. |
 | `GET` | `/api/drivers/available-users` | Admin or area admin | `200` array of `{ id, firstName, lastName, email }` for users with no driver, ordered by last name, then first name. `?driverId=` also includes that driver's linked user. |
 | `GET` | `/api/drivers/:driverId` | Admin or area admin | `200` with one driver. |
 | `POST` | `/api/drivers` | Admin or area admin | `201` with the created driver. |
 | `PUT` | `/api/drivers/:driverId` | Admin or area admin | `200` with the updated driver. A field omitted from the body keeps its stored value. A blank `userId` unlinks the user. |
 | `DELETE` | `/api/drivers/:driverId` | Admin or area admin | `200` `{ "message": "Driver deleted successfully." }`. `400` while a vehicle request uses the driver (Feature 8). |
 
-Create body: `{ "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status" }`. The same keys are accepted with underscores (`user_id`, `first_name`). `userId` is optional. A blank `status` is saved as `pending`.
+Create body: `{ "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "hasCDL" }`. The same keys except `hasCDL` are accepted with underscores (`user_id`, `first_name`). `userId` is optional. A blank `status` is saved as `pending`. `hasCDL` is boolean. Only JSON `true` is stored as true. Omitted on create, `null`, and any other value are stored as `false`. Omitted on update keeps the stored value (Feature 22).
 
 `approvedAt` is set by the server and ignored in request bodies: the current time when `status` becomes `approved`, and `null` when it changes to anything else.
 
-Success body: `{ "id", "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "approvedAt", "createdAt", "updatedAt" }`.
+Success body: `{ "id", "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "hasCDL", "approvedAt", "createdAt", "updatedAt" }`.
 
 | Condition | Status | Body |
 | --------- | ------ | ---- |
@@ -535,7 +535,7 @@ Proxies Google Places so the key stays on the server. Any signed-in user. Pass t
 | ------ | -------- | ---- | ------- |
 | `GET` | `/api/destinations/selectable` | Bearer | `200` array of official destinations (`isSaved: true`) by name: `{ id, name, addressLine1, addressLine2, city, state, zipCode, milesFromCampus }` |
 
-In a request, `drivers` carries `{ id, firstName, lastName }` only, and `vehicles` omits the VIN or serial number.
+In a request, `drivers` carries `{ id, firstName, lastName, hasCDL }` only, and `vehicles` omits the VIN or serial number. `hasCDL` is Feature 22. Vehicle options include each vehicle's `vehicleType.requiresCDL`.
 
 The request form loads drivers from Feature 7's `GET /api/drivers/selectable`.
 

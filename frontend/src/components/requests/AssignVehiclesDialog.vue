@@ -45,12 +45,26 @@ const isAssigned = (option) => assignedIds.value.includes(option.vehicle.id);
 const isDisabled = (option) => blocking(option).length > 0 && !isAssigned(option);
 const serviceDue = (option) => option.problems.some(({ type }) => type === "service_due");
 
+const requiresCdl = (option) => option.vehicle.vehicleType?.requiresCDL === true;
+const noDriverHasCdl = computed(() => !(props.request.drivers ?? []).some((driver) => driver.hasCDL));
+/** Feature 22: a warning, not a block, when a CDL vehicle is listed and no selected driver has a CDL. */
+const cdlWarning = (option) => requiresCdl(option) && noDriverHasCdl.value;
+
 const isHidden = (option) =>
   (onlyShow.value.includes("available") && blocking(option).length > 0) ||
-  (onlyShow.value.includes("service") && serviceDue(option));
+  (onlyShow.value.includes("service") && serviceDue(option)) ||
+  (onlyShow.value.includes("noCdl") && requiresCdl(option));
 
 // Selected vehicles stay listed even when a filter would hide them.
-const shown = computed(() => options.value.filter((option) => !isHidden(option) || selected.value.includes(option.vehicle.id)));
+// Feature 22: "Does not require CDL" hides every vehicle that requires one, selected or not.
+const shown = computed(() =>
+  options.value.filter((option) => {
+    if (onlyShow.value.includes("noCdl") && requiresCdl(option)) {
+      return false;
+    }
+    return !isHidden(option) || selected.value.includes(option.vehicle.id);
+  }),
+);
 const hiddenCount = computed(() => options.value.length - shown.value.length);
 
 const capacity = computed(() =>
@@ -101,6 +115,7 @@ const submit = async () => {
         <v-chip-group v-model="onlyShow" multiple filter column selected-class="text-primary" class="py-0">
           <v-chip value="available" variant="outlined">Available on these dates</v-chip>
           <v-chip value="service" variant="outlined">Not due for service</v-chip>
+          <v-chip value="noCdl" variant="outlined">Does not require CDL</v-chip>
         </v-chip-group>
       </div>
 
@@ -141,6 +156,9 @@ const submit = async () => {
               {{ option.vehicle.vehicleType?.name }} · {{ option.vehicle.passengerCapacity }} seats
               <template v-if="nextServiceText(option.nextService)"> · {{ nextServiceText(option.nextService) }}</template>
             </v-list-item-subtitle>
+            <div v-if="cdlWarning(option)" class="text-warning text-body-small mt-1" data-test="cdl-warning">
+              Requires a CDL. No selected driver has a CDL.
+            </div>
             <ProblemList
               v-if="option.problems.length"
               :problems="option.problems"
