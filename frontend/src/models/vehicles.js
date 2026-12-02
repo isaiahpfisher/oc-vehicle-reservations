@@ -104,6 +104,7 @@ export const PROBLEM_LABELS = {
   service_due: "Service due",
   plate_expires: "Plate expires",
   license_expires: "License expires",
+  cdl_required: "Needs a CDL",
 };
 
 const PROBLEM_ORDER = Object.keys(PROBLEM_LABELS);

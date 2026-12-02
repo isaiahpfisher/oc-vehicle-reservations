@@ -11,8 +11,8 @@ export const requestInclude = () => [
   {
     model: db.vehicleRequestDriver,
     as: "requestDrivers",
-    // Feature 7, FR-015: a driver's license and phone details are for admins, so requests show names only.
-    include: [{ model: db.driver, as: "driver", attributes: ["id", "firstName", "lastName"] }],
+    // Feature 7, FR-015: license and phone stay on the admin screens. Feature 22 adds hasCDL.
+    include: [{ model: db.driver, as: "driver", attributes: ["id", "firstName", "lastName", "hasCDL"] }],
   },
   { model: db.vehicleRequestDestination, as: "stops", include: [{ model: db.destination, as: "destination" }] },
   {

@@ -848,7 +848,8 @@ describe("Feature 8 — Vehicle Request Management", () => {
       // Feature 18 (US-18.6): the chip reads "Booked" and the row is disabled with the reason.
       expect(document.body.textContent).toContain("Booked for another trip at the same time.");
       expect(document.body.textContent).not.toContain("#4");
-      expect(document.body.textContent).not.toContain("CDL");
+      // Feature 22 adds a "Does not require CDL" filter. These vehicles don't require one.
+      expect(document.body.textContent).not.toContain("Requires a CDL");
     });
   });
 
@@ -880,6 +881,130 @@ describe("Feature 8 — Vehicle Request Management", () => {
 
       await waitFor(() => expect(byTest("estimated-miles")?.textContent).toContain("Unknown"));
       expect(document.body.textContent).toContain("mileage couldn't be estimated");
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  const cdlBus = {
+    ...van,
+    id: 8,
+    universityId: "BUS-1",
+    vehicleType: { id: 2, name: "Bus", requiresCDL: true },
+  };
+  const plainVan = {
+    ...van,
+    id: 6,
+    universityId: "VAN-2",
+    vehicleType: { id: 1, name: "Van", requiresCDL: false },
+  };
+  const option = (vehicle) => ({
+    vehicle,
+    conflictingRequestIds: [],
+    status: "available",
+    problems: [],
+    nextService: {},
+  });
+
+  const openAssign = async (drivers) => {
+    requestServices.getRequest.mockResolvedValue({
+      data: tripRequest({ status: "awaiting_vehicle", drivers }),
+    });
+    requestServices.getVehicleOptions.mockResolvedValue({ data: [option(cdlBus), option(plainVan)] });
+    await mountAppAt("/requests/1", admin);
+    await waitFor(() => expect(byTest("assign-vehicles")).not.toBeNull());
+    byTest("assign-vehicles").click();
+    await settle();
+    await waitFor(() => expect(document.body.querySelectorAll('[data-test="vehicle-option"]').length).toBeGreaterThan(0));
+  };
+
+  const cdlLines = () =>
+    [...document.body.querySelectorAll('[data-test="problem-line"]')].filter((line) => line.textContent.includes("Requires a CDL"));
+
+  describe("US-22.3 — Vehicle requests show what drivers have a CDL", () => {
+    it("Vehicle requests show what drivers have a CDL", async () => {
+      driverServices.getSelectableDrivers.mockResolvedValue({
+        data: [
+          { ...dana, hasCDL: true },
+          { ...sam, hasCDL: false },
+        ],
+      });
+      await mountAppAt("/requests/new");
+
+      await field("Drivers", "VAutocomplete").find(".v-field").trigger("mousedown");
+      await settle();
+
+      await waitFor(() => {
+        const options = [...document.body.querySelectorAll(".v-overlay--active .v-list-item")].map((el) =>
+          el.textContent.replace(/\s+/g, " ").trim(),
+        );
+        expect(options[0]).toContain("Dana Reyes (CDL)");
+        expect(options[1]).toContain("Sam Okafor");
+        expect(options[1]).not.toContain("(CDL)");
+      });
+    });
+  });
+
+  describe("US-22.4 — Show a warning for many passengers and no driver has a CDL", () => {
+    it("Show a warning for many passengers and no driver has a CDL", async () => {
+      driverServices.getSelectableDrivers.mockResolvedValue({
+        data: [
+          { ...dana, hasCDL: false },
+          { ...sam, hasCDL: true },
+        ],
+      });
+      const created = tripRequest({ id: 7, numberOfPeople: 20 });
+      requestServices.createRequest.mockResolvedValue({ status: 201, data: created });
+      requestServices.getRequest.mockResolvedValue({ data: created });
+      await mountAppAt("/requests/new");
+
+      await fillBasics();
+      await field("Number of people").setValue("20");
+      await selectDrivers([dana.id]);
+      await settle();
+
+      expect(byTest("cdl-passenger-warning").textContent).toContain("If you want a bus, select a driver with a CDL.");
+
+      await addSavedDestination(tulsa);
+      await click("Submit request");
+      await waitFor(() => expect(requestServices.createRequest).toHaveBeenCalledTimes(1));
+      expect(requestServices.createRequest.mock.calls[0][0].numberOfPeople).toBe(20);
+      expect(requestServices.createRequest.mock.calls[0][0].drivers).toEqual([dana.id]);
+    });
+  });
+
+  describe("US-22.5 — List vehicles that the selected drivers are permitted to drive on vehicle request", () => {
+    it("Warnings on vehicles that require a CDL for drivers without a CDL", async () => {
+      await openAssign([{ ...dana, hasCDL: false }]);
+
+      // Feature 21: shown like every other vehicle problem, a warning line plus a chip.
+      const warned = cdlLines();
+      expect(warned).toHaveLength(1);
+      const bus = warned[0].closest('[data-test="vehicle-option"]');
+      expect(bus.getAttribute("data-vehicle")).toBe("BUS-1");
+      expect(warned[0].textContent).toContain("Requires a CDL. No selected driver has a CDL.");
+      expect(warned[0].classList.contains("text-warning")).toBe(true);
+      expect(bus.textContent).toContain("Needs a CDL");
+    });
+
+    it("No warnings on vehicles that require a CDL for drivers with a CDL", async () => {
+      await openAssign([{ ...dana, hasCDL: true }]);
+
+      expect(cdlLines()).toHaveLength(0);
+      expect(document.body.textContent).not.toContain("Needs a CDL");
+      expect(document.body.querySelector('[data-vehicle="BUS-1"]')).not.toBeNull();
+    });
+
+    it("Filter on assign vehicle for has CDL", async () => {
+      await openAssign([{ ...dana, hasCDL: false }]);
+
+      expect(document.body.textContent).toContain("Does not require CDL");
+      expect(document.body.querySelectorAll('[data-test="vehicle-option"]')).toHaveLength(2);
+
+      await click("Does not require CDL");
+
+      await waitFor(() => expect(document.body.querySelectorAll('[data-test="vehicle-option"]')).toHaveLength(1));
+      expect(document.body.querySelector('[data-test="vehicle-option"]').getAttribute("data-vehicle")).toBe("VAN-2");
     });
   });
 });

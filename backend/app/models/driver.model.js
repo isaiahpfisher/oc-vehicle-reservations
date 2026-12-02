@@ -48,6 +48,13 @@ export default (sequelize, Sequelize) => {
       allowNull: false,
       defaultValue: "pending",
     },
+    // Feature 22: only boolean true is stored as true; the column name keeps the spec's capitals.
+    hasCDL: {
+      type: Sequelize.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: "has_CDL",
+    },
   });
 
   return Driver;

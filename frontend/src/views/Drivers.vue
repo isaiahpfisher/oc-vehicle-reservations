@@ -39,6 +39,7 @@ const headers = [
   { title: "Status", key: "status", sortable: false },
   { title: "Contact", key: "contact", sortable: false },
   { title: "License Expiration", key: "licenseExpirationDate", sortable: false, nowrap: true },
+  { title: "CDL", key: "hasCDL", sortable: false, align: "center" },
   { title: "Actions", key: "actions", sortable: false, align: "end", nowrap: true },
 ];
 
@@ -188,6 +189,14 @@ onMounted(getDrivers);
           </v-chip>
           <!-- UI/UX backlog #40: dates read like the rest of the app. -->
           <span v-else :class="{ 'text-medium-emphasis': isLicenseExpired(item) }">{{ formatDay(item.licenseExpirationDate) }}</span>
+        </template>
+
+        <!-- Feature 22: a quiet check for drivers with a CDL; blank otherwise, so the ones who have one stand out. -->
+        <template #[`item.hasCDL`]="{ item }">
+          <span v-if="item.hasCDL === true" role="img" aria-label="Has a CDL" title="Has a CDL" data-test="driver-cdl">
+            <v-icon icon="mdi-check" color="primary" size="20" />
+          </span>
+          <span v-else class="d-sr-only">No CDL</span>
         </template>
 
         <template #[`item.actions`]="{ item }">

@@ -73,7 +73,8 @@ const vehicleCount = computed(() => vehicles.value.filter((vehicle) => vehicle.v
 const subtitle = computed(() => {
   if (!vehicleType.value) return "";
   const count = vehicleCount.value;
-  return `Identified by ${vehicleType.value.identifier} · ${count} ${count === 1 ? "vehicle" : "vehicles"}`;
+  const cdl = vehicleType.value.requiresCDL === true ? " · Requires a CDL" : "";
+  return `Identified by ${vehicleType.value.identifier} · ${count} ${count === 1 ? "vehicle" : "vehicles"}${cdl}`;
 });
 const breadcrumbs = computed(() => [
   { title: "Vehicle Types", to: { name: "vehicle-types" } },

@@ -53,6 +53,9 @@ const identifierError = (identifier) => {
 const resolveFields = async (body, { creating, exceptId, current }) => {
   let name = current?.name ?? null;
   let identifier = current?.identifier ?? null;
+  // Feature 22: omitted on create is false; omitted on update keeps the stored value.
+  // Only boolean true is true. null and anything else save as false.
+  let requiresCDL = current?.requiresCDL === true;
 
   if (Object.hasOwn(body, "name")) {
     name = requiredText(body.name);
@@ -70,6 +73,10 @@ const resolveFields = async (body, { creating, exceptId, current }) => {
     identifier = body.identifier;
   }
 
+  if (Object.hasOwn(body, "requiresCDL")) {
+    requiresCDL = body.requiresCDL === true;
+  }
+
   if (creating && !Object.hasOwn(body, "name")) {
     return { message: "Missing name." };
   }
@@ -78,7 +85,7 @@ const resolveFields = async (body, { creating, exceptId, current }) => {
     return { message: "Missing identifier." };
   }
 
-  return { name, identifier };
+  return { name, identifier, requiresCDL };
 };
 
 exports.findAll = async (req, res) => {
@@ -123,6 +130,7 @@ exports.create = async (req, res) => {
     const vehicleType = await db.vehicleType.create({
       name: resolved.name,
       identifier: resolved.identifier,
+      requiresCDL: resolved.requiresCDL,
     });
 
     return res.status(201).send(vehicleType);
@@ -154,7 +162,7 @@ exports.update = async (req, res) => {
     }
 
     await db.vehicleType.update(
-      { name: resolved.name, identifier: resolved.identifier },
+      { name: resolved.name, identifier: resolved.identifier, requiresCDL: resolved.requiresCDL },
       { where: { id: vehicleTypeId } },
     );
     await existing.reload();

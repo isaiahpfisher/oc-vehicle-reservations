@@ -492,3 +492,80 @@ describe("Feature 5 — vehicle types with vehicles", () => {
     expect(await db.vehicleTypeInstruction.count()).toBe(0);
   });
 });
+
+describe("Feature 22 — CDLs", () => {
+  describe("US-22.2 — Vehicle types have CDL", () => {
+    it("Admin user requests to create a vehicle type with a CDL", async () => {
+      const headers = await signIn();
+
+      const response = await createType(headers, { requiresCDL: true });
+
+      expect(response.status).toBe(201);
+      expect(response.body.requiresCDL).toBe(true);
+      expect((await db.vehicleType.findByPk(response.body.id)).requiresCDL).toBe(true);
+    });
+
+    it("Admin user requests to create a vehicle type with no CDL", async () => {
+      const headers = await signIn();
+
+      const response = await createType(headers, { requiresCDL: null });
+
+      expect(response.status).toBe(201);
+      expect(response.body.requiresCDL).toBe(false);
+      expect((await db.vehicleType.findByPk(response.body.id)).requiresCDL).toBe(false);
+    });
+
+    it("Admin user requests to create a vehicle type with non-boolean CDL", async () => {
+      const headers = await signIn();
+
+      const response = await createType(headers, { requiresCDL: 3 });
+
+      expect(response.status).toBe(201);
+      expect(response.body.requiresCDL).toBe(false);
+      expect((await db.vehicleType.findByPk(response.body.id)).requiresCDL).toBe(false);
+    });
+
+    it("Admin user requests to edit a vehicle type with a CDL", async () => {
+      const headers = await signIn();
+      const created = await createType(headers);
+
+      const response = await request(app)
+        .put(`/api/vehicle-types/${created.body.id}`)
+        .set(headers)
+        .send({ requiresCDL: true });
+
+      expect(response.status).toBe(200);
+      expect(response.body.requiresCDL).toBe(true);
+      expect(response.body).toMatchObject({ name: "Bus", identifier: "VIN" });
+      expect((await db.vehicleType.findByPk(created.body.id)).requiresCDL).toBe(true);
+    });
+
+    it("Admin user requests to edit a vehicle type to have no CDL", async () => {
+      const headers = await signIn();
+      const created = await createType(headers, { requiresCDL: true });
+
+      const response = await request(app)
+        .put(`/api/vehicle-types/${created.body.id}`)
+        .set(headers)
+        .send({ requiresCDL: null });
+
+      expect(response.status).toBe(200);
+      expect(response.body.requiresCDL).toBe(false);
+      expect((await db.vehicleType.findByPk(created.body.id)).requiresCDL).toBe(false);
+    });
+
+    it("Admin user requests to edit a vehicle type to have a non-boolean CDL", async () => {
+      const headers = await signIn();
+      const created = await createType(headers, { requiresCDL: true });
+
+      const response = await request(app)
+        .put(`/api/vehicle-types/${created.body.id}`)
+        .set(headers)
+        .send({ requiresCDL: 3 });
+
+      expect(response.status).toBe(200);
+      expect(response.body.requiresCDL).toBe(false);
+      expect((await db.vehicleType.findByPk(created.body.id)).requiresCDL).toBe(false);
+    });
+  });
+});

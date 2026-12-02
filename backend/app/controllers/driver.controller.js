@@ -181,6 +181,15 @@ const resolveDriver = async (body, driver = null) => {
     }
   }
 
+  // Feature 22: omitted on create is false; omitted on update keeps the stored value.
+  // Only boolean true is true. null and anything else save as false.
+  const cdl = field(body, "hasCDL");
+  if (cdl.present) {
+    values.hasCDL = cdl.value === true;
+  } else if (creating) {
+    values.hasCDL = false;
+  }
+
   return { values };
 };
 
@@ -213,7 +222,7 @@ exports.findAll = async (_req, res) => {
 exports.findSelectable = async (_req, res) => {
   try {
     const drivers = await db.driver.findAll({
-      attributes: ["id", "firstName", "lastName"],
+      attributes: ["id", "firstName", "lastName", "hasCDL"],
       where: {
         status: "approved",
         licenseExpirationDate: { [Op.gte]: todayString() },

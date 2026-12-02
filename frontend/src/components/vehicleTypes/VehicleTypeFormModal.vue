@@ -16,7 +16,7 @@ const IDENTIFIERS = [
   { title: "Serial", value: "Serial" },
 ];
 
-const form = ref({ name: "", identifier: "" });
+const form = ref({ name: "", identifier: "", requiresCDL: false });
 const formError = ref("");
 /** UI/UX backlog #29: which field `formError` belongs to ("name" or "identifier"); empty for API errors. */
 const fieldError = ref("");
@@ -27,7 +27,11 @@ watch(open, (isOpen) => {
     return;
   }
 
-  form.value = { name: props.vehicleType?.name ?? "", identifier: props.vehicleType?.identifier ?? "" };
+  form.value = {
+    name: props.vehicleType?.name ?? "",
+    identifier: props.vehicleType?.identifier ?? "",
+    requiresCDL: props.vehicleType?.requiresCDL === true,
+  };
   formError.value = "";
   fieldError.value = "";
 });
@@ -66,7 +70,7 @@ const submit = async () => {
   saving.value = true;
 
   try {
-    await props.save({ name, identifier });
+    await props.save({ name, identifier, requiresCDL: form.value.requiresCDL === true });
     open.value = false;
   } catch (error) {
     formError.value = error.response?.data?.message || "Failed to save vehicle type.";
@@ -101,6 +105,16 @@ const changed = useDialogChanges(open, () => form.value);
             persistent-hint
             density="comfortable"
             :error-messages="fieldError === 'identifier' ? formError : ''"
+          />
+          <!-- Feature 22: trips warn when none of their drivers has a CDL. -->
+          <v-checkbox
+            v-model="form.requiresCDL"
+            label="Requires a CDL"
+            messages="Trips with this type warn when none of their drivers has a CDL."
+            color="primary"
+            density="compact"
+            class="mt-2"
+            data-test="requires-cdl"
           />
           <v-alert v-if="formError && !fieldError" type="error" density="compact" class="mt-2">{{ formError }}</v-alert>
         </v-card-text>

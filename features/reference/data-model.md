@@ -1,6 +1,6 @@
 # Data Model Reference
 
-**Status:** Feature 2 adds `areas`. Feature 3 adds `roles`; the starter-kit course tables and `users.role` are removed. Feature 4 adds `vehicleTypes`. Feature 5 adds `vehicles`. Feature 6 adds `destinations`. Feature 7 adds `drivers`. Feature 8 adds `vehicle_requests` and its stop, driver, and vehicle tables. Feature 9 adds `mileage_logs`. Feature 10 adds `issue_reports`. Feature 11 adds `maintenance_needs`. Feature 12 adds `service_types`. Sequelize creates `id`, `createdAt`, and `updatedAt`, and stores attributes in snake_case columns (`underscored: true`).
+**Status:** Feature 2 adds `areas`. Feature 3 adds `roles`; the starter-kit course tables and `users.role` are removed. Feature 4 adds `vehicleTypes`. Feature 5 adds `vehicles`. Feature 6 adds `destinations`. Feature 7 adds `drivers`. Feature 8 adds `vehicle_requests` and its stop, driver, and vehicle tables. Feature 9 adds `mileage_logs`. Feature 10 adds `issue_reports`. Feature 11 adds `maintenance_needs`. Feature 12 adds `service_types`. Feature 22 adds `vehicleTypes.requires_CDL` and `drivers.has_CDL`. Sequelize creates `id`, `createdAt`, and `updatedAt`, and stores attributes in snake_case columns (`underscored: true`). Those two CDL columns keep the capitals in the spec (`requires_CDL`, `has_CDL`).
 
 ## `users`
 
@@ -57,6 +57,7 @@ Unique on (`user_id`, `role`, `area_id`). Every user also has requester permissi
 | `id` | INTEGER | Primary key, auto-increment |
 | `name` | STRING | Required, trimmed, unique without regard to case, max 255 |
 | `identifier` | ENUM | Required. Exactly `VIN` or `Serial` |
+| `requiresCDL` (`requires_CDL`) | BOOLEAN | Required. Default `false`. Only boolean `true` is stored as true; null and any other value are stored as `false` (Feature 22) |
 | `createdAt` | DATE | Sequelize timestamp |
 | `updatedAt` | DATE | Sequelize timestamp |
 
@@ -110,6 +111,7 @@ JSON keys are the camelCase names above.
 | `licenseExpirationDate` (`license_expiration_date`) | DATEONLY | Required. `yyyy-mm-dd`. Past dates are allowed |
 | `approvedAt` (`approved_at`) | DATE | Set by the server. The time the driver became `approved`; null while any other status |
 | `status` | ENUM | Required. `pending`, `approved`, `denied`, `revoked`, or `former`. Defaults to `pending` |
+| `hasCDL` (`has_CDL`) | BOOLEAN | Required. Default `false`. Only boolean `true` is stored as true; null and any other value are stored as `false` (Feature 22) |
 | `createdAt` | DATE | Sequelize timestamp |
 | `updatedAt` | DATE | Sequelize timestamp |
 

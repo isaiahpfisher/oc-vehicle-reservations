@@ -40,18 +40,35 @@ watch(open, (isOpen) => {
 /** Feature 18: blocking problems (FR-005) can't be newly assigned; the rest are warnings (FR-006). */
 const assignedIds = computed(() => props.request.vehicles.map(({ id }) => id));
 const blocking = (option) => option.problems.filter((problem) => problem.blocking);
-const chips = (option) => problemKinds(option.problems);
 const isAssigned = (option) => assignedIds.value.includes(option.vehicle.id);
 /** Already-assigned vehicles stay selectable so they can be removed (FR-005). */
 const isDisabled = (option) => blocking(option).length > 0 && !isAssigned(option);
 const serviceDue = (option) => option.problems.some(({ type }) => type === "service_due");
 
+const requiresCdl = (option) => option.vehicle.vehicleType?.requiresCDL === true;
+const noDriverHasCdl = computed(() => !(props.request.drivers ?? []).some((driver) => driver.hasCDL));
+/** Feature 22: a warning, not a block, when a CDL vehicle is listed and no selected driver has a CDL. */
+const cdlWarning = (option) => requiresCdl(option) && noDriverHasCdl.value;
+const CDL_PROBLEM = { type: "cdl_required", message: "Requires a CDL. No selected driver has a CDL.", blocking: false };
+/** What the list shows: the vehicle's own problems, plus the CDL warning, as one more line and chip. */
+const problemsOf = (option) => (cdlWarning(option) ? [...option.problems, CDL_PROBLEM] : option.problems);
+const chips = (option) => problemKinds(problemsOf(option));
+
 const isHidden = (option) =>
   (onlyShow.value.includes("available") && blocking(option).length > 0) ||
-  (onlyShow.value.includes("service") && serviceDue(option));
+  (onlyShow.value.includes("service") && serviceDue(option)) ||
+  (onlyShow.value.includes("noCdl") && requiresCdl(option));
 
 // Selected vehicles stay listed even when a filter would hide them.
-const shown = computed(() => options.value.filter((option) => !isHidden(option) || selected.value.includes(option.vehicle.id)));
+// Feature 22: "Does not require CDL" hides every vehicle that requires one, selected or not.
+const shown = computed(() =>
+  options.value.filter((option) => {
+    if (onlyShow.value.includes("noCdl") && requiresCdl(option)) {
+      return false;
+    }
+    return !isHidden(option) || selected.value.includes(option.vehicle.id);
+  }),
+);
 const hiddenCount = computed(() => options.value.length - shown.value.length);
 
 const capacity = computed(() =>
@@ -102,6 +119,7 @@ const submit = async () => {
         <v-chip-group v-model="onlyShow" multiple filter column selected-class="text-primary" class="py-0">
           <v-chip value="available" variant="outlined">Available on these dates</v-chip>
           <v-chip value="service" variant="outlined">Not due for service</v-chip>
+          <v-chip value="noCdl" variant="outlined">Does not require CDL</v-chip>
         </v-chip-group>
       </div>
 
@@ -144,8 +162,8 @@ const submit = async () => {
               <template v-if="nextServiceText(option.nextService)"> · {{ nextServiceText(option.nextService) }}</template>
             </v-list-item-subtitle>
             <ProblemList
-              v-if="option.problems.length"
-              :problems="option.problems"
+              v-if="problemsOf(option).length"
+              :problems="problemsOf(option)"
               :assigned="isAssigned(option)"
               class="option-problems text-body-small mt-1"
               data-test="option-problems"

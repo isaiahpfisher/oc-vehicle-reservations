@@ -76,6 +76,7 @@ describe("Feature 7 — Driver Management API", () => {
         licenseExpirationDate: "2999-09-01",
         status: "pending",
         approvedAt: null,
+        hasCDL: false, // Feature 22 (US-22.1): responses include hasCDL; omitted saves as false
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
       });
@@ -501,7 +502,8 @@ describe("Feature 7 — Driver Management API", () => {
 
       expect(response.status).toBe(200);
       expect(response.body.map(({ firstName }) => firstName)).toEqual(["Later", "Today"]);
-      expect(response.body[0]).toEqual({ id: expect.any(Number), firstName: "Later", lastName: "Doe" });
+      // Feature 22 (US-22.3): selectable drivers include hasCDL.
+      expect(response.body[0]).toEqual({ id: expect.any(Number), firstName: "Later", lastName: "Doe", hasCDL: false });
     });
 
     it("Area admin fetches available users", async () => {
@@ -535,6 +537,89 @@ describe("Feature 7 — Driver Management API", () => {
       const invalid = await request(app).get("/api/drivers/available-users?driverId=abc").set(headers);
       expect(invalid.status).toBe(400);
       expect(invalid.body).toEqual({ message: "Invalid driver id." });
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  describe("US-22.1 — Drivers have CDL", () => {
+    it("Admin or area admin user requests to create a driver with a CDL", async () => {
+      const admin = await signInAdmin();
+
+      const response = await postDriver(admin, validBody({ hasCDL: true }));
+
+      expect(response.status).toBe(201);
+      expect(response.body.hasCDL).toBe(true);
+      expect((await db.driver.findByPk(response.body.id)).hasCDL).toBe(true);
+    });
+
+    it("Admin or area admin user requests to create a driver with no CDL", async () => {
+      const admin = await signInAdmin();
+
+      const response = await postDriver(admin, validBody({ hasCDL: null }));
+
+      expect(response.status).toBe(201);
+      expect(response.body.hasCDL).toBe(false);
+      expect((await db.driver.findByPk(response.body.id)).hasCDL).toBe(false);
+    });
+
+    it("Admin or area admin user requests to create a driver with non-boolean CDL", async () => {
+      const admin = await signInAdmin();
+
+      const response = await postDriver(admin, validBody({ hasCDL: 3 }));
+
+      expect(response.status).toBe(201);
+      expect(response.body.hasCDL).toBe(false);
+      expect((await db.driver.findByPk(response.body.id)).hasCDL).toBe(false);
+    });
+
+    it("Admin or area admin user requests to edit a driver with a CDL", async () => {
+      const admin = await signInAdmin();
+      const created = await postDriver(admin, validBody());
+
+      const response = await putDriver(admin, created.body.id, validBody({ hasCDL: true }));
+
+      expect(response.status).toBe(200);
+      expect(response.body.hasCDL).toBe(true);
+      expect((await db.driver.findByPk(created.body.id)).hasCDL).toBe(true);
+    });
+
+    it("Admin or area admin user requests to edit a driver to have no CDL", async () => {
+      const admin = await signInAdmin();
+      const created = await postDriver(admin, validBody({ hasCDL: true }));
+
+      const response = await putDriver(admin, created.body.id, validBody({ hasCDL: null }));
+
+      expect(response.status).toBe(200);
+      expect(response.body.hasCDL).toBe(false);
+      expect((await db.driver.findByPk(created.body.id)).hasCDL).toBe(false);
+    });
+
+    it("Admin or area admin user requests to edit a driver to have a non-boolean CDL", async () => {
+      const admin = await signInAdmin();
+      const created = await postDriver(admin, validBody({ hasCDL: true }));
+
+      const response = await putDriver(admin, created.body.id, validBody({ hasCDL: 3 }));
+
+      expect(response.status).toBe(200);
+      expect(response.body.hasCDL).toBe(false);
+      expect((await db.driver.findByPk(created.body.id)).hasCDL).toBe(false);
+    });
+  });
+
+  describe("US-22.3 — Vehicle requests show what drivers have a CDL", () => {
+    it("API request for selectable", async () => {
+      const { body: requester } = await registerUser({ email: "requester@oc.edu" });
+      await db.driver.create({ ...validBody({ firstName: "Ada", lastName: "Able" }), status: "approved", hasCDL: true });
+      await db.driver.create({ ...validBody({ firstName: "Bea", lastName: "Bell" }), status: "approved", hasCDL: false });
+
+      const response = await request(app).get("/api/drivers/selectable").set(bearer(requester.token));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual([
+        { id: expect.any(Number), firstName: "Ada", lastName: "Able", hasCDL: true },
+        { id: expect.any(Number), firstName: "Bea", lastName: "Bell", hasCDL: false },
+      ]);
     });
   });
 });

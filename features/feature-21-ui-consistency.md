@@ -259,6 +259,7 @@ Only rules with detail that isn't in the stories, acceptance criteria, or the se
 | 14 Notes                     | List rows show how many notes the viewer can read                                                                                                                                                                                                      |
 | 15 Vehicle type instructions | Got rid of the separate instructions page. They live on each vehicle type's page. Area admins can read the default. Added template variables.                                                                                                          |
 | 18 Vehicle status            | Added a `Plate Expiring` status for plates expiring within 30 days.                                                                                                                                                                                    |
+| 22 CDLs                      | No **Requires CDL** column: a type's card and page say "Requires a CDL", set in the type's dialog. The drivers **CDL** column shows a check, not a disabled checkbox. The assign dialog's CDL warning is a problem line and chip like the others.     |
 
 ---
 

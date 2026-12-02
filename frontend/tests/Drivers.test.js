@@ -185,7 +185,8 @@ describe("Feature 7 — Drivers", () => {
 
       await waitFor(() => expect(rows()).toHaveLength(10));
       const headers = [...document.body.querySelectorAll(".v-data-table thead th")].map((th) => th.textContent.trim());
-      expect(headers).toEqual(["Name", "Status", "Contact", "License Expiration", "Actions"]);
+      // Feature 22 (US-22.1): CDL sits between License Expiration and Actions.
+      expect(headers).toEqual(["Name", "Status", "Contact", "License Expiration", "CDL", "Actions"]);
       const name = rows()[0].querySelector("td a");
       expect(name.textContent.trim()).toBe("Mary Smith");
       expect(name.getAttribute("href")).toBe("/drivers/2");
@@ -484,6 +485,33 @@ describe("Feature 7 — Drivers", () => {
         await settle();
         expect(router.currentRoute.value.path).toBe("/login");
       }
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  describe("US-22.1 — Drivers have CDL", () => {
+    it("Admin or area admin user sees CDL column for drivers", async () => {
+      signIn();
+      driverServices.getDrivers.mockResolvedValue({
+        data: [
+          { ...john, hasCDL: true },
+          { ...mary, hasCDL: false },
+        ],
+      });
+      await mountAppAt("/drivers");
+
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const headers = [...document.body.querySelectorAll(".v-data-table thead th")].map((th) => th.textContent.trim());
+      expect(headers).toEqual(["Name", "Status", "Contact", "License Expiration", "CDL", "Actions"]);
+
+      // Feature 21: flags read as a check (labelled for screen readers), not a disabled checkbox.
+      const rowOf = (name) => rows().find((row) => row.textContent.includes(name));
+      const cdlCell = (row) => row.querySelectorAll("td")[4];
+      expect(rowOf("John Doe").querySelector('[data-test="driver-cdl"]').getAttribute("aria-label")).toBe("Has a CDL");
+      expect(rowOf("Mary Smith").querySelector('[data-test="driver-cdl"]')).toBeNull();
+      expect(cdlCell(rowOf("Mary Smith")).textContent.trim()).toBe("No CDL");
+      expect(document.body.querySelector('.v-data-table input[type="checkbox"]')).toBeNull();
     });
   });
 });

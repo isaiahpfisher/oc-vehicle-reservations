@@ -141,7 +141,7 @@ const searched = computed(() =>
           <v-card
             :to="{ name: 'vehicleTypeDetails', params: { id: vehicleType.id } }"
             class="type-card h-100"
-            :aria-label="`${vehicleType.name}: ${vehicleText(vehicleType)}`"
+            :aria-label="`${vehicleType.name}: ${vehicleText(vehicleType)}${vehicleType.requiresCDL ? ', requires a CDL' : ''}`"
             data-test="type-card"
           >
             <div class="d-flex align-start ga-4 pa-4">
@@ -155,6 +155,11 @@ const searched = computed(() =>
                   <li data-test="type-vehicles">
                     <v-icon icon="mdi-car-outline" size="16" aria-hidden="true" />
                     <span :class="{ 'text-medium-emphasis': !vehicleCount(vehicleType) }">{{ vehicleText(vehicleType) }}</span>
+                  </li>
+                  <!-- Feature 22: only said when it's true, so the CDL types stand out. -->
+                  <li v-if="vehicleType.requiresCDL === true" data-test="type-cdl">
+                    <v-icon icon="mdi-card-account-details-outline" size="16" aria-hidden="true" />
+                    <span>Requires a CDL</span>
                   </li>
                   <!-- Without a default, trips in areas that haven't written their own show no instructions. -->
                   <li v-if="hasDefault(vehicleType)" data-test="type-instructions">
