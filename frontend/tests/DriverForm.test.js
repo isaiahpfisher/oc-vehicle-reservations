@@ -127,6 +127,7 @@ describe("Feature 7 — Driver form", () => {
         licenseState: "OK",
         licenseExpirationDate: "2027-09-01",
         status: "pending",
+        hasCDL: false, // Feature 22 (US-22.1): the CDL checkbox starts unchecked
       });
       expect(driverServices.updateDriver).not.toHaveBeenCalled();
       await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
@@ -259,6 +260,7 @@ describe("Feature 7 — Driver form", () => {
         licenseState: "TX",
         licenseExpirationDate: "2027-09-01",
         status: "former",
+        hasCDL: false, // Feature 22 (US-22.1): a driver without hasCDL saves unchecked
       });
       expect(driverServices.createDriver).not.toHaveBeenCalled();
       await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
@@ -272,6 +274,55 @@ describe("Feature 7 — Driver form", () => {
       await settle();
 
       expect(driverServices.updateDriver).not.toHaveBeenCalled();
+      await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  const cdlBox = () => field("VCheckbox", "CDL");
+
+  describe("US-22.1 — Drivers have CDL", () => {
+    it("Admin or area admin user sees CDL field on driver create", async () => {
+      await mountAppAt("/drivers/new");
+
+      const license = [...document.body.querySelectorAll("form section")].find((section) =>
+        section.querySelector("h3")?.textContent.includes("License"),
+      );
+      expect(license.textContent).toContain("CDL");
+      expect((await cdlBox()).props("modelValue")).toBe(false);
+    });
+
+    it("Admin or area admin user creates driver with CDL", async () => {
+      await mountAppAt("/drivers/new");
+
+      await fillRequired();
+      await (await cdlBox()).setValue(true);
+      await clickSave();
+
+      expect(driverServices.createDriver).toHaveBeenCalledWith(expect.objectContaining({ hasCDL: true }));
+      await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
+    });
+
+    it("Admin or area admin user sees CDL field on driver edit", async () => {
+      driverServices.getDriver.mockResolvedValue({ data: { ...driver, hasCDL: true } });
+      await mountAppAt("/drivers/1");
+
+      const license = [...document.body.querySelectorAll("form section")].find((section) =>
+        section.querySelector("h3")?.textContent.includes("License"),
+      );
+      expect(license.textContent).toContain("CDL");
+      expect((await cdlBox()).props("modelValue")).toBe(true);
+    });
+
+    it("Admin or area admin user edits driver to have CDL", async () => {
+      driverServices.getDriver.mockResolvedValue({ data: { ...driver, hasCDL: false } });
+      await mountAppAt("/drivers/1");
+
+      await (await cdlBox()).setValue(true);
+      await clickSave();
+
+      expect(driverServices.updateDriver).toHaveBeenCalledWith("1", expect.objectContaining({ hasCDL: true }));
       await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
     });
   });

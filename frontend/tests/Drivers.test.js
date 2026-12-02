@@ -181,7 +181,8 @@ describe("Feature 7 — Drivers", () => {
 
       await waitFor(() => expect(rows()).toHaveLength(10));
       const headers = [...document.body.querySelectorAll(".v-data-table thead th")].map((th) => th.textContent.trim());
-      expect(headers).toEqual(["Name", "Status", "Phone Number", "License Expiration", "Actions"]);
+      // Feature 22 (US-22.1): CDL sits between License Expiration and Actions.
+      expect(headers).toEqual(["Name", "Status", "Phone Number", "License Expiration", "CDL", "Actions"]);
       const name = rows()[0].querySelector("td a");
       expect(name.textContent.trim()).toBe("Mary Smith");
       expect(name.getAttribute("href")).toBe("/drivers/2");
@@ -395,6 +396,36 @@ describe("Feature 7 — Drivers", () => {
         await settle();
         expect(router.currentRoute.value.path).toBe("/login");
       }
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  describe("US-22.1 — Drivers have CDL", () => {
+    it("Admin or area admin user sees CDL column for drivers", async () => {
+      signIn();
+      driverServices.getDrivers.mockResolvedValue({
+        data: [
+          { ...john, hasCDL: true },
+          { ...mary, hasCDL: false },
+        ],
+      });
+      await mountAppAt("/drivers");
+
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const headers = [...document.body.querySelectorAll(".v-data-table thead th")].map((th) => th.textContent.trim());
+      expect(headers).toEqual(["Name", "Status", "Phone Number", "License Expiration", "CDL", "Actions"]);
+
+      const cdlInput = (row) => {
+        const labeled = row.querySelector('[aria-label="CDL"]');
+        return labeled?.matches("input") ? labeled : labeled?.querySelector("input");
+      };
+      const johnBox = cdlInput(rows()[0]);
+      const maryBox = cdlInput(rows()[1]);
+      expect(johnBox.checked).toBe(true);
+      expect(maryBox.checked).toBe(false);
+      expect(johnBox.disabled).toBe(true);
+      expect(maryBox.disabled).toBe(true);
     });
   });
 });

@@ -9,6 +9,13 @@ export default (sequelize, Sequelize) => {
       type: Sequelize.ENUM("VIN", "Serial"),
       allowNull: false,
     },
+    // Feature 22: only boolean true is stored as true; the column name keeps the spec's capitals.
+    requiresCDL: {
+      type: Sequelize.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: "requires_CDL",
+    },
   });
 
   return VehicleType;

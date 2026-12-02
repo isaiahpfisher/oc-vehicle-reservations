@@ -24,6 +24,7 @@ const blank = () => ({
   licenseState: "OK",
   licenseExpirationDate: "",
   status: "pending",
+  hasCDL: false,
 });
 
 const form = ref(blank());
@@ -104,6 +105,7 @@ watch(
             licenseState: driver.licenseState,
             licenseExpirationDate: driver.licenseExpirationDate,
             status: driver.status,
+            hasCDL: driver.hasCDL === true,
           }
         : blank();
     }
@@ -165,6 +167,9 @@ watch(
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field v-model="form.licenseExpirationDate" hide-details="auto" label="License Expiration Date" type="date" :rules="[required]" />
+          </v-col>
+          <v-col cols="12">
+            <v-checkbox v-model="form.hasCDL" label="CDL" color="primary" density="compact" hide-details="auto" />
           </v-col>
         </v-row>
       </FormSection>

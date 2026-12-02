@@ -172,7 +172,8 @@ describe("Feature 4 — Vehicle Type Management", () => {
       await clickNamed("Create");
 
       await waitFor(() => expect(vehicleTypeServices.createVehicleType).toHaveBeenCalledTimes(1));
-      expect(vehicleTypeServices.createVehicleType).toHaveBeenCalledWith({ name: "Bus", identifier: "VIN" });
+      // Feature 22 (US-22.2): Requires CDL? starts unchecked.
+      expect(vehicleTypeServices.createVehicleType).toHaveBeenCalledWith({ name: "Bus", identifier: "VIN", requiresCDL: false });
       expect(saved.status).toBe(201);
       await waitFor(() => expect(wrapper.text()).toContain("Bus"));
     });
@@ -304,7 +305,8 @@ describe("Feature 4 — Vehicle Type Management", () => {
       await clickNamed("Save");
 
       await waitFor(() => expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledTimes(1));
-      expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledWith(1, { name: "Golf Cart", identifier: "VIN" });
+      // Feature 22 (US-22.2): an edit sends the row's Requires CDL checkbox.
+      expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledWith(1, { name: "Golf Cart", identifier: "VIN", requiresCDL: false });
       expect(updated.status).toBe(200);
       await waitFor(() => expect(wrapper.text()).toContain("Golf Cart"));
     });
@@ -321,7 +323,7 @@ describe("Feature 4 — Vehicle Type Management", () => {
       await clickNamed("Save");
 
       await waitFor(() => expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledTimes(1));
-      expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledWith(1, { name: "Bus", identifier: "Serial" });
+      expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledWith(1, { name: "Bus", identifier: "Serial", requiresCDL: false });
       expect(updated.status).toBe(200);
       expect(updated.data.identifier).toBe("Serial");
     });
@@ -481,6 +483,90 @@ describe("Feature 4 — Vehicle Type Management", () => {
       await mountAppAt("/vehicle-types");
 
       expect(router.currentRoute.value.path).toBe("/");
+    });
+  });
+});
+
+describe("Feature 22 — CDLs", () => {
+  const cdlInput = (row) => {
+    const labeled = row.querySelector('[aria-label="Requires CDL"]');
+    return labeled?.matches("input") ? labeled : labeled?.querySelector("input");
+  };
+
+  describe("US-22.2 — Vehicle types have CDL", () => {
+    it("Admin user sees CDL field on vehicle types create", async () => {
+      signIn();
+      await mountAppAt("/vehicle-types");
+
+      await openNewVehicleType();
+
+      expect((await field("VCheckbox", "Requires CDL?")).props("modelValue")).toBe(false);
+    });
+
+    it("Admin user creates vehicle type with CDL", async () => {
+      signIn();
+      vehicleTypeServices.getVehicleTypes.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ ...bus, requiresCDL: true }] });
+      await mountAppAt("/vehicle-types");
+
+      await openNewVehicleType();
+      await (await textField("Name")).setValue("Bus");
+      await (await selectField("Identifier")).setValue("VIN");
+      await (await field("VCheckbox", "Requires CDL?")).setValue(true);
+      await clickNamed("Create");
+
+      await waitFor(() => expect(vehicleTypeServices.createVehicleType).toHaveBeenCalledTimes(1));
+      expect(vehicleTypeServices.createVehicleType).toHaveBeenCalledWith({ name: "Bus", identifier: "VIN", requiresCDL: true });
+    });
+
+    it("Admin user sees CDL field on vehicle types edit", async () => {
+      signIn();
+      vehicleTypeServices.getVehicleTypes.mockResolvedValue({ data: [{ ...bus, requiresCDL: true }] });
+      await mountAppAt("/vehicle-types");
+
+      await waitFor(() => expect(rows()).toHaveLength(1));
+      expect(cdlInput(rowFor("Bus")).checked).toBe(true);
+      expect(cdlInput(rowFor("Bus")).disabled).toBe(true);
+
+      await openEdit("Bus");
+
+      // The name moves into an input, so the editing row is the one with Save.
+      const editing = rows().find((row) => row.textContent.includes("Save"));
+      expect(cdlInput(editing).checked).toBe(true);
+      expect(cdlInput(editing).disabled).toBe(false);
+    });
+
+    it("Admin user edits vehicle type to have CDL", async () => {
+      signIn();
+      vehicleTypeServices.getVehicleTypes.mockResolvedValue({ data: [{ ...bus, requiresCDL: false }] });
+      await mountAppAt("/vehicle-types");
+
+      await openEdit("Bus");
+      const editing = rows().find((row) => row.textContent.includes("Save"));
+      cdlInput(editing).click();
+      await settle();
+      await clickNamed("Save");
+
+      await waitFor(() => expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledTimes(1));
+      expect(vehicleTypeServices.updateVehicleType).toHaveBeenCalledWith(1, { name: "Bus", identifier: "VIN", requiresCDL: true });
+    });
+
+    it("Admin user sees CDL column for vehicle types", async () => {
+      signIn();
+      vehicleTypeServices.getVehicleTypes.mockResolvedValue({
+        data: [
+          { ...bus, requiresCDL: true },
+          { ...golfCart, requiresCDL: false },
+        ],
+      });
+      await mountAppAt("/vehicle-types");
+
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const headers = [...document.body.querySelectorAll(".v-data-table thead th")].map((th) => th.textContent.trim());
+      expect(headers).toEqual(["Name", "Identifier", "Requires CDL", "Actions"]);
+      expect(cdlInput(rowFor("Bus")).checked).toBe(true);
+      expect(cdlInput(rowFor("Golf Cart")).checked).toBe(false);
+      expect(cdlInput(rowFor("Bus")).disabled).toBe(true);
+      expect(cdlInput(rowFor("Golf Cart")).disabled).toBe(true);
     });
   });
 });
