@@ -208,6 +208,28 @@ describe("Feature 14 — Notes", () => {
       expect(bodyText()).not.toContain("Discard changes?");
     });
 
+    // A trip with several vehicles: the trip's menu names the vehicle, so both are filled in.
+    it("Requester reports an issue with one of their trip's vehicles", async () => {
+      requestServices.getMyRequests.mockResolvedValue({ data: [trip({ vehicles: [v100, v101] })] });
+      await mountAt("/issue-reports/new?vehicleRequestId=12&vehicleId=5", requester);
+
+      await waitFor(() => expect(heading()).toBe("Report an issue"));
+      expect((await field("VAutocomplete", "Trip (optional)")).props("modelValue")).toBe(12);
+      const vehicle = await field("VAutocomplete", "Vehicle");
+      expect(vehicle.props("modelValue")).toBe(5);
+      expect(vehicle.props("items").map(({ id }) => id)).toEqual([3, 5]);
+      expect(buttonNamed("Cancel").getAttribute("href")).toBe("/requests/12");
+    });
+
+    it("leaves the vehicle blank when the named vehicle isn't on the trip", async () => {
+      requestServices.getMyRequests.mockResolvedValue({ data: [trip({ vehicles: [v100, v101] })] });
+      await mountAt("/issue-reports/new?vehicleRequestId=12&vehicleId=4", requester);
+
+      await waitFor(() => expect(heading()).toBe("Report an issue"));
+      expect((await field("VAutocomplete", "Trip (optional)")).props("modelValue")).toBe(12);
+      expect((await field("VAutocomplete", "Vehicle")).props("modelValue")).toBeNull();
+    });
+
     it("shows what is missing next to each field before submitting", async () => {
       requestServices.getMyRequests.mockResolvedValue({ data: [trip({ vehicles: [v100, v101] })] });
       await mountAt("/issue-reports/new", requester);

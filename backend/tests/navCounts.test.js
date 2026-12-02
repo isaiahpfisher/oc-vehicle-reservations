@@ -85,7 +85,7 @@ describe("UI/UX backlog #15 — Sidebar count badges", () => {
     const response = await request(app).get("/api/nav-counts").set(coach.headers);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ requests: 2, issueReports: 1, maintenanceNeeds: 2, vehicles: 0, drivers: 0 });
+    expect(response.body).toEqual({ requests: 2, issueReports: 1, maintenanceNeeds: 2, vehicles: 0, drivers: 0, vehicleTypes: 1 });
   });
 
   it("counts every open need for a maintenance user, and nothing they can't open", async () => {
@@ -99,7 +99,7 @@ describe("UI/UX backlog #15 — Sidebar count badges", () => {
 
     const response = await request(app).get("/api/nav-counts").set(fixer.headers);
 
-    expect(response.body).toEqual({ requests: null, issueReports: null, maintenanceNeeds: 3, vehicles: 0, drivers: null });
+    expect(response.body).toEqual({ requests: null, issueReports: null, maintenanceNeeds: 3, vehicles: 0, drivers: null, vehicleTypes: null });
   });
 
   it("gives a requester no badges, and needs a session", async () => {
@@ -107,7 +107,7 @@ describe("UI/UX backlog #15 — Sidebar count badges", () => {
 
     const response = await request(app).get("/api/nav-counts").set(bearer(requester.token));
 
-    expect(response.body).toEqual({ requests: null, issueReports: null, maintenanceNeeds: null, vehicles: null, drivers: null });
+    expect(response.body).toEqual({ requests: null, issueReports: null, maintenanceNeeds: null, vehicles: null, drivers: null, vehicleTypes: null });
     expect((await request(app).get("/api/nav-counts")).status).toBe(401);
   });
 
@@ -204,6 +204,27 @@ describe("UI/UX backlog #15 — Sidebar count badges", () => {
 
     const response = await request(app).get("/api/nav-counts").set(admin.headers);
 
-    expect(response.body).toEqual({ requests: 2, issueReports: 0, maintenanceNeeds: 1, vehicles: 0, drivers: 0 });
+    expect(response.body).toEqual({ requests: 2, issueReports: 0, maintenanceNeeds: 1, vehicles: 0, drivers: 0, vehicleTypes: 1 });
+  });
+
+  it("counts vehicle types missing the instructions each user's drivers would see", async () => {
+    const fx = await seed();
+    const bus = await db.vehicleType.create({ name: "Bus", identifier: "VIN" });
+    await db.vehicleType.create({ name: "Cart", identifier: "Serial" });
+    // Van: a default. Bus: only Athletics' own. Cart: nothing.
+    await db.vehicleTypeInstruction.create({ vehicleTypeId: (await db.vehicleType.findOne({ where: { name: "Van" } })).id, areaId: null, content: "Keys at the desk." });
+    await db.vehicleTypeInstruction.create({ vehicleTypeId: bus.id, areaId: fx.athletics.id, content: "Keys in the gym office." });
+    const admin = await signIn(["admin"], "admin@example.com");
+    const coach = await signIn([{ role: "area_admin", areaId: fx.athletics.id }], "coach@example.com");
+    const conductor = await signIn([{ role: "area_admin", areaId: fx.music.id }], "conductor@example.com");
+    const fixer = await signIn(["maintenance"], "fix@example.com");
+    const count = async (caller) => (await request(app).get("/api/nav-counts").set(caller.headers)).body.vehicleTypes;
+
+    // Admins: every type without a default (Bus and Cart).
+    expect(await count(admin)).toBe(2);
+    // Athletics has its own Bus instructions, so only Cart; Music has neither for Bus or Cart.
+    expect(await count(coach)).toBe(1);
+    expect(await count(conductor)).toBe(2);
+    expect(await count(fixer)).toBeNull();
   });
 });

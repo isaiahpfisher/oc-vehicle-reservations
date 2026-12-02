@@ -53,7 +53,7 @@ watch(() => route.fullPath, navCounts.refresh);
         >
           <template #prepend>
             <!-- Collapsed, a dot on the icon stands in for the number. -->
-            <v-badge v-if="rail && badge(link)" dot color="error" class="app-sidebar__badge" data-test="nav-badge-dot">
+            <v-badge v-if="rail && badge(link)" dot color="on-primary" class="app-sidebar__dot" data-test="nav-badge-dot">
               <v-icon :icon="link.meta.icon" />
             </v-badge>
             <v-icon v-else :icon="link.meta.icon" />
@@ -61,7 +61,8 @@ watch(() => route.fullPath, navCounts.refresh);
           <template v-if="!rail && badge(link)" #append>
             <v-badge
               :content="badge(link)"
-              color="error"
+              color="surface"
+              text-color="error"
               inline
               class="app-sidebar__badge"
               :data-test="`nav-badge-${link.name}`"
@@ -138,9 +139,16 @@ watch(() => route.fullPath, navCounts.refresh);
   margin-bottom: 2px;
 }
 
-/* A white ring keeps the red badge readable on the maroon sidebar. */
+/* White pill, red number: reads clearly on the maroon sidebar without a second loud color. */
 .app-sidebar__badge :deep(.v-badge__badge) {
-  box-shadow: 0 0 0 2px rgb(var(--v-theme-on-primary));
+  font-weight: 700;
+  min-width: 22px;
+  padding-inline: 6px;
+}
+
+/* Collapsed: a white dot, ringed in maroon so it stands apart from the white icon it sits on. */
+.app-sidebar__dot :deep(.v-badge__badge) {
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-primary));
 }
 
 .app-sidebar__section {

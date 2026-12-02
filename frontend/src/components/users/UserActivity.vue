@@ -91,6 +91,29 @@ const EMPTY = {
   maintenance: (self) => (self ? "No maintenance needs assigned to you or created by you." : "No maintenance needs assigned or created."),
 };
 
+/**
+ * At-a-glance tiles over the tabs: what's coming up or still open, with the total underneath. Each opens its tab.
+ * Upcoming matches the Requests page: the trip hasn't ended before today, and it wasn't cancelled or denied.
+ */
+const OPEN_NEED = ["Open", "In Progress"];
+const isUpcoming = (request) => {
+  const today = new Date(new Date().toDateString());
+  return !["cancelled", "denied", "returned"].includes(request.status) && tripBounds(request)[1] >= today;
+};
+const inAll = (count) => `${count} in all`;
+const TILES = {
+  requests: (rows) => ({ label: "Upcoming trips", value: rows.filter(isUpcoming).length, detail: `${rows.length} requested in all` }),
+  issues: (rows) => ({ label: "Open issue reports", value: rows.filter(({ status }) => status === "pending").length, detail: inAll(rows.length) }),
+  maintenance: (rows) => ({
+    label: "Open maintenance needs",
+    value: rows.filter(({ status }) => OPEN_NEED.includes(status)).length,
+    detail: inAll(rows.length),
+  }),
+};
+const tiles = computed(() =>
+  tabs.value.map(({ value }) => ({ tab: value, error: !!errors.value[value], ...TILES[value](lists.value[value]) })),
+);
+
 const formatDay = (value) => new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 const relation = (row) => (row.assigneeId === props.person.id ? "Assigned" : props.self ? "You reported" : "Reported");
 const needRelation = (need) => (need.assigneeId === props.person.id ? "Assigned" : "Created");
@@ -98,10 +121,42 @@ const needRelation = (need) => (need.assigneeId === props.person.id ? "Assigned"
 
 <template>
   <v-card>
-    <v-tabs v-model="tab" color="primary" class="px-2">
+    <!-- At a glance: each tile opens its tab. -->
+    <div class="activity-tiles pa-4 pb-0" data-test="activity-summary">
+      <template v-if="loading">
+        <v-skeleton-loader v-for="item in tabs" :key="item.value" type="heading" class="activity-tile" />
+      </template>
+      <template v-else>
+        <button
+          v-for="tile in tiles"
+          :key="tile.tab"
+          type="button"
+          class="activity-tile"
+          :class="{ 'activity-tile--active': tab === tile.tab }"
+          :aria-pressed="tab === tile.tab"
+          :aria-label="tile.error ? `${tile.label}: couldn't load` : `${tile.label}: ${tile.value}, ${tile.detail}`"
+          :data-test="`activity-tile-${tile.tab}`"
+          @click="tab = tile.tab"
+        >
+          <span class="activity-tile__label">{{ tile.label }}</span>
+          <span class="activity-tile__value">{{ tile.error ? "—" : tile.value }}</span>
+          <span class="activity-tile__detail">{{ tile.error ? "Couldn't load" : tile.detail }}</span>
+        </button>
+      </template>
+    </div>
+
+    <v-tabs v-model="tab" color="primary" class="px-2 mt-2">
       <v-tab v-for="item in tabs" :key="item.value" :value="item.value" :data-test="`activity-tab-${item.value}`">
         {{ item.title }}
-        <span v-if="!loading && lists[item.value].length" class="text-medium-emphasis ml-1">{{ lists[item.value].length }}</span>
+        <!-- A count pill, like the vehicle page's Work and history tabs. -->
+        <v-badge
+          v-if="!loading && lists[item.value].length"
+          :content="lists[item.value].length"
+          color="primary"
+          inline
+          class="ml-1"
+          :data-test="`activity-count-${item.value}`"
+        />
       </v-tab>
     </v-tabs>
     <v-divider />
@@ -174,6 +229,60 @@ const needRelation = (need) => (need.assigneeId === props.person.id ? "Assigned"
 </template>
 
 <style scoped>
+.activity-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+/* Same look as the vehicle Status card's tiles, but each is a button. */
+.activity-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 16px;
+  text-align: left;
+  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.activity-tile:hover {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.activity-tile:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
+.activity-tile--active {
+  border-color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.activity-tile__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.activity-tile__value {
+  margin-top: 2px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: rgb(var(--v-theme-primary));
+}
+
+.activity-tile__detail {
+  font-size: 0.8125rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
 .activity-row + .activity-row {
   border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
 }

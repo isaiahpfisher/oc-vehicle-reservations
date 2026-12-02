@@ -175,7 +175,7 @@ describe("App shell (ui-style-system.mdc)", () => {
   it("shows count badges on Sidebar links, and a dot when collapsed", async () => {
     apiClient.get.mockImplementation(async (url) => {
       if (url.startsWith("users/")) return { data: { roles: JSON.parse(localStorage.getItem("user"))?.roles ?? [] } };
-      if (url === "nav-counts") return { data: { requests: 3, issueReports: 0, maintenanceNeeds: 12, vehicles: 2, drivers: 4 } };
+      if (url === "nav-counts") return { data: { requests: 3, issueReports: 0, maintenanceNeeds: 12, vehicles: 2, drivers: 4, vehicleTypes: 1 } };
       return { data: [] };
     });
     signIn([{ id: 1, role: "admin", areaId: null, area: null }]);
@@ -191,10 +191,17 @@ describe("App shell (ui-style-system.mdc)", () => {
     expect(badgeText("drivers")).toBe("4");
     expect(drawer().querySelector('[aria-label="Vehicles, 2 need attention"]')).not.toBeNull();
     expect(drawer().querySelector('[aria-label="Drivers, 4 to renew"]')).not.toBeNull();
+    // Vehicle types missing the instructions their drivers would see.
+    expect(badgeText("vehicle-types")).toBe("1");
+    expect(drawer().querySelector('[aria-label="Vehicle Types, 1 missing instructions"]')).not.toBeNull();
+    // A white pill with a red number, not a red badge.
+    const pill = drawer().querySelector('[data-test="nav-badge-vehicles"] .v-badge__badge');
+    expect(pill.classList).toContain("bg-surface");
+    expect(pill.classList).toContain("text-error");
 
     drawer().querySelector('[aria-label="Collapse sidebar"]').click();
     await settle();
-    expect(drawer().querySelectorAll('[data-test="nav-badge-dot"]')).toHaveLength(4);
+    expect(drawer().querySelectorAll('[data-test="nav-badge-dot"]')).toHaveLength(5);
   });
 
   it("collapses and expands the Sidebar", async () => {

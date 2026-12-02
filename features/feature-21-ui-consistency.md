@@ -312,7 +312,7 @@ Only views this feature adds or changes.
 
 **App chrome**
 
-- Sidebar sections are **Trips**, **Fleet**, **Setup**, **Administration**; red count badges on Requests, Drivers, Vehicles, Issue Reports, and Maintenance Needs (a dot when collapsed); the current page's link is marked, including pages outside its path.
+- Sidebar sections are **Trips**, **Fleet**, **Setup**, **Administration**; count badges (white pills with red numbers) on Requests, Drivers, Vehicles, Vehicle Types (types missing instructions), Issue Reports, and Maintenance Needs (a white dot when collapsed); the current page's link is marked, including pages outside its path.
 - The app is **OC Vehicles**; browser tabs read "{{Page}} · OC Vehicles." The profile menu has **Your profile**.
 - One success toast for every create, save, and delete.
 

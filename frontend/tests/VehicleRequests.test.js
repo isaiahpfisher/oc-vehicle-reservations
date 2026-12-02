@@ -810,7 +810,31 @@ describe("Feature 8 — Vehicle Request Management", () => {
       expect(document.body.textContent).toContain("Reserved");
       expect(byTest("vehicles").querySelector('[data-test="capacity-warning"]')).not.toBeNull();
       // Feature 14 (US-14.6): once a vehicle is assigned, the trip links to a new issue report for it.
-      expect(byTest("report-issue").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=1");
+      expect(byTest("report-issue").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=1&vehicleId=5");
+    });
+
+    // A trip with several vehicles asks which one, then opens the form with the trip and that vehicle filled in.
+    it("Report an issue on a trip with several vehicles asks which vehicle", async () => {
+      const bus = { ...van, id: 8, universityId: "BUS-1", year: 2019, make: "Blue Bird", model: "Vision", vehicleType: { name: "Bus" } };
+      requestServices.getRequest.mockResolvedValue({ data: tripRequest({ status: "reserved", vehicles: [van, bus] }) });
+      await mountAppAt("/requests/1", admin);
+
+      const button = await waitFor(() => {
+        expect(byTest("report-issue")).not.toBeNull();
+        return byTest("report-issue");
+      });
+      expect(button.getAttribute("href")).toBeNull();
+      button.click();
+      await settle();
+
+      const menu = await waitFor(() => {
+        expect(byTest("report-issue-vehicles")).not.toBeNull();
+        return byTest("report-issue-vehicles");
+      });
+      expect(menu.textContent).toContain("Which vehicle?");
+      expect(byTest("report-issue-5").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=1&vehicleId=5");
+      expect(byTest("report-issue-8").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=1&vehicleId=8");
+      expect(byTest("report-issue-8").textContent).toContain("BUS-1");
     });
 
     it("hides reserved vehicles until the admin clears that filter", async () => {

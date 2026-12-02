@@ -153,7 +153,14 @@ const router = createRouter({
       path: "/vehicle-types",
       name: "vehicle-types",
       component: () => import("./views/VehicleTypes.vue"),
-      meta: { nav: "Vehicle Types", navGroup: "Setup", icon: "mdi-shape-outline", roles: ["admin", "area_admin"] },
+      meta: {
+        nav: "Vehicle Types",
+        navGroup: "Setup",
+        icon: "mdi-shape-outline",
+        roles: ["admin", "area_admin"],
+        badge: "vehicleTypes",
+        badgeLabel: "missing instructions",
+      },
     },
     {
       path: "/vehicle-types/:id",

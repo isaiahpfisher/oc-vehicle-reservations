@@ -74,6 +74,7 @@ describe("UI/UX backlog #13 — Profile page", () => {
     expect(requestServices.getRequests).not.toHaveBeenCalled();
     expect(issueReportServices.getIssueReports).toHaveBeenCalledWith({ userId: 2 });
     expect(tabTitles()).toEqual(["Requests 1", "Issue reports"]);
+    expect(byTest("activity-count-requests").textContent.trim()).toBe("1");
   });
 
   it("shows a linked driver record, and warns when the license has expired", async () => {
@@ -127,5 +128,38 @@ describe("UI/UX backlog #13 — Profile page", () => {
     await settle();
 
     await waitFor(() => expect(router.currentRoute.value.name).toBe("profile"));
+  });
+
+  // At a glance: what's coming up or still open, over the tabs; a tile opens its tab.
+  it("sums up upcoming trips and open issue reports in tiles that open their tab", async () => {
+    requestServices.getMyRequests.mockResolvedValue({
+      data: [
+        { id: 3, userId: 2, status: "reserved", allDay: true, startAt: "2030-12-18", endAt: "2030-12-19", destinations: [] },
+        { id: 4, userId: 2, status: "cancelled", allDay: true, startAt: "2030-12-20", endAt: "2030-12-20", destinations: [] },
+        { id: 5, userId: 2, status: "returned", allDay: true, startAt: "2020-01-02", endAt: "2020-01-02", destinations: [] },
+      ],
+    });
+    issueReportServices.getIssueReports.mockResolvedValue({
+      data: [
+        { id: 8, authorId: 2, type: "dirty", status: "pending", description: "Mud", createdAt, vehicle: { universityId: "V-1" } },
+        { id: 9, authorId: 2, type: "dirty", status: "resolved", description: "Old", createdAt, vehicle: { universityId: "V-1" } },
+      ],
+    });
+    await openProfile(jane);
+
+    const tile = (tab) => byTest(`activity-tile-${tab}`);
+    const part = (tab, name) => tile(tab).querySelector(`.activity-tile__${name}`).textContent.trim();
+    await waitFor(() => expect(tile("requests")).not.toBeNull());
+    expect([part("requests", "label"), part("requests", "value"), part("requests", "detail")]).toEqual(["Upcoming trips", "1", "3 requested in all"]);
+    expect([part("issues", "label"), part("issues", "value"), part("issues", "detail")]).toEqual(["Open issue reports", "1", "2 in all"]);
+    expect(tile("requests").getAttribute("aria-label")).toBe("Upcoming trips: 1, 3 requested in all");
+    expect(tile("requests").getAttribute("aria-pressed")).toBe("true");
+
+    tile("issues").click();
+    await settle();
+
+    expect(tile("issues").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(document.body.querySelector(".v-tab--selected").textContent).toContain("Issue reports"));
+    expect(byTest("activity-count-issues").textContent.trim()).toBe("2");
   });
 });

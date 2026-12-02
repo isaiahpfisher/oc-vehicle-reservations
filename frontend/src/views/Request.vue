@@ -144,6 +144,11 @@ const cancelCreate = () => {
 };
 /** UI/UX backlog #28: maintenance-only users can't open issue reports, so they don't get "Report an issue". */
 const canReportIssues = computed(() => canOpen(router.resolve({ name: "issueReportCreate" })));
+/** The issue report form with this trip and one of its vehicles filled in. */
+const reportIssueFor = (vehicle) => ({
+  name: "issueReportCreate",
+  query: { vehicleRequestId: request.value.id, vehicleId: vehicle.id },
+});
 const isOwner = computed(() => request.value?.userId === user.value?.userId);
 const canManage = computed(
   () => !!request.value && (hasRole("admin") || areaAdminAreaIds.value.includes(request.value.areaId)),
@@ -706,18 +711,49 @@ const saveVehicles = async (vehicleIds) => {
             </div>
           </template>
           <div v-else class="text-body-medium text-medium-emphasis">No vehicles assigned yet.</div>
-          <!-- Feature 14 (US-14.6): report a problem with this trip's vehicle; the form starts with the trip filled in. -->
+          <!--
+            Feature 14 (US-14.6): report a problem with this trip's vehicle; the form starts with the trip and vehicle
+            filled in. With several vehicles, the button asks which one first.
+          -->
           <template v-if="request.vehicles.length && canReportIssues" #actions>
             <v-btn
+              v-if="request.vehicles.length === 1"
               color="primary"
               variant="text"
               class="oc-cta"
               prepend-icon="mdi-alert-circle-outline"
-              :to="{ name: 'issueReportCreate', query: { vehicleRequestId: request.id } }"
+              :to="reportIssueFor(request.vehicles[0])"
               data-test="report-issue"
             >
               Report an issue
             </v-btn>
+            <v-menu v-else location="bottom end">
+              <template #activator="{ props: menu }">
+                <v-btn
+                  v-bind="menu"
+                  color="primary"
+                  variant="text"
+                  class="oc-cta"
+                  prepend-icon="mdi-alert-circle-outline"
+                  append-icon="mdi-menu-down"
+                  data-test="report-issue"
+                >
+                  Report an issue
+                </v-btn>
+              </template>
+              <v-list density="compact" min-width="240" data-test="report-issue-vehicles">
+                <v-list-subheader>Which vehicle?</v-list-subheader>
+                <v-list-item
+                  v-for="vehicle in request.vehicles"
+                  :key="vehicle.id"
+                  :to="reportIssueFor(vehicle)"
+                  :title="vehicleLabel(vehicle)"
+                  :subtitle="vehicle.universityId"
+                  prepend-icon="mdi-car-side"
+                  :data-test="`report-issue-${vehicle.id}`"
+                />
+              </v-list>
+            </v-menu>
           </template>
         </SectionCard>
 

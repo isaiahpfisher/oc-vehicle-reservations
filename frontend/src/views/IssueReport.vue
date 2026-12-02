@@ -202,8 +202,10 @@ const load = async () => {
       const trip = trips.value.find(({ id }) => id === fromTrip.value);
       resetForm(blankIssueReportForm());
       if (trip) {
-        // Arriving from a trip fills it in; that counts as the starting point, not an unsaved change.
-        resetForm(withTrip({ ...form.value, vehicleRequestId: trip.id }, trip));
+        // Arriving from a trip fills it in; that counts as the starting point, not an unsaved change. A trip with
+        // several vehicles also names which one (`vehicleId`), as long as it's on that trip.
+        const onTrip = (trip.vehicles ?? []).some(({ id }) => id === fromVehicle.value);
+        resetForm(withTrip({ ...form.value, vehicleRequestId: trip.id, vehicleId: onTrip ? fromVehicle.value : null }, trip));
       } else if (vehicles.value.some(({ id }) => id === fromVehicle.value)) {
         resetForm({ ...form.value, vehicleId: fromVehicle.value });
       }
