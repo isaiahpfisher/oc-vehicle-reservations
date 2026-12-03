@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import EmptyIllustration from "../common/EmptyIllustration.vue";
 import requestServices from "../../services/requestServices.js";
 import { useRequest } from "../../composables/useRequest.js";
 import Utils from "../../config/utils.js";
@@ -39,7 +40,6 @@ watch(open, (isOpen) => {
 /** Feature 18: blocking problems (FR-005) can't be newly assigned; the rest are warnings (FR-006). */
 const assignedIds = computed(() => props.request.vehicles.map(({ id }) => id));
 const blocking = (option) => option.problems.filter((problem) => problem.blocking);
-const chips = (option) => problemKinds(option.problems);
 const isAssigned = (option) => assignedIds.value.includes(option.vehicle.id);
 /** Already-assigned vehicles stay selectable so they can be removed (FR-005). */
 const isDisabled = (option) => blocking(option).length > 0 && !isAssigned(option);
@@ -49,6 +49,10 @@ const requiresCdl = (option) => option.vehicle.vehicleType?.requiresCDL === true
 const noDriverHasCdl = computed(() => !(props.request.drivers ?? []).some((driver) => driver.hasCDL));
 /** Feature 22: a warning, not a block, when a CDL vehicle is listed and no selected driver has a CDL. */
 const cdlWarning = (option) => requiresCdl(option) && noDriverHasCdl.value;
+const CDL_PROBLEM = { type: "cdl_required", message: "Requires a CDL. No selected driver has a CDL.", blocking: false };
+/** What the list shows: the vehicle's own problems, plus the CDL warning, as one more line and chip. */
+const problemsOf = (option) => (cdlWarning(option) ? [...option.problems, CDL_PROBLEM] : option.problems);
+const chips = (option) => problemKinds(problemsOf(option));
 
 const isHidden = (option) =>
   (onlyShow.value.includes("available") && blocking(option).length > 0) ||
@@ -124,12 +128,13 @@ const submit = async () => {
       <v-card-text class="pa-0" style="max-height: 420px">
         <div v-if="loading" class="pa-6"><v-skeleton-loader type="list-item-two-line@3" /></div>
         <v-alert v-else-if="error" type="error" class="ma-4">{{ error }}</v-alert>
+        <!-- UI/UX backlog #46: the app's own drawing, not a stock icon. -->
         <v-empty-state
           v-else-if="!shown.length"
-          icon="mdi-car-off"
           :title="options.length ? 'No vehicles match these filters' : 'This area has no vehicles yet'"
           :text="hiddenCount ? `${hiddenCount} hidden by filters` : ''"
         >
+          <template #media><EmptyIllustration name="vehicles" /></template>
           <template v-if="hiddenCount" #actions>
             <v-btn variant="outlined" color="primary" class="oc-cta" @click="onlyShow = []">Show all vehicles</v-btn>
           </template>
@@ -156,12 +161,9 @@ const submit = async () => {
               {{ option.vehicle.vehicleType?.name }} · {{ option.vehicle.passengerCapacity }} seats
               <template v-if="nextServiceText(option.nextService)"> · {{ nextServiceText(option.nextService) }}</template>
             </v-list-item-subtitle>
-            <div v-if="cdlWarning(option)" class="text-warning text-body-small mt-1" data-test="cdl-warning">
-              Requires a CDL. No selected driver has a CDL.
-            </div>
             <ProblemList
-              v-if="option.problems.length"
-              :problems="option.problems"
+              v-if="problemsOf(option).length"
+              :problems="problemsOf(option)"
               :assigned="isAssigned(option)"
               class="option-problems text-body-small mt-1"
               data-test="option-problems"
