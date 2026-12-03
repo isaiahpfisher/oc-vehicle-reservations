@@ -378,12 +378,12 @@ Leave @features/feature-7-drivers.md unchanged.
 
 ## Definition of Done
 
-- [ ] Backend and frontend implemented per this spec (**FR-001**–**FR-011**)
-- [ ] **Success Criteria (SC-001**–**SC-004)** met
-- [ ] All mapped tests pass (`npm test`)
-- [ ] Test Coverage Map complete
-- [ ] `features/reference/api.md` updated
-- [ ] `features/reference/behavior.md` updated
+- [x] Backend and frontend implemented per this spec (**FR-001**–**FR-011**)
+- [x] **Success Criteria (SC-001**–**SC-004)** met
+- [x] All mapped tests pass (`npm test`)
+- [x] Test Coverage Map complete
+- [x] `features/reference/api.md` updated
+- [x] `features/reference/behavior.md` updated
 
 ---
 

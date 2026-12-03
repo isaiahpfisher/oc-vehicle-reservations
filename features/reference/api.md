@@ -230,6 +230,32 @@ Success body: `{ "id", "userId", "firstName", "lastName", "email", "phoneNumber"
 | `:driverId` or `?driverId=` is not an integer | `400` | `{ "message": "Invalid driver id." }` |
 | Driver id does not exist | `404` | `{ "message": "Driver with id=… not found." }` |
 
+## Driver sign-up (Feature 20)
+
+Any signed-in user. These routes do not require a role. `userId`, `status`, and `approvedAt` in the body are ignored. Feature 7's `/api/drivers` routes stay limited to admin and area admin.
+
+| Method | Endpoint | Auth | Success |
+| ------ | -------- | ---- | ------- |
+| `GET` | `/api/me/driver` | Bearer | `200` with the signed-in user's driver. `404` `{ "message": "No driver record." }` when they have none. |
+| `POST` | `/api/me/driver` | Bearer | `201` with the created driver. `status` is `pending` and `approvedAt` is null. |
+| `PUT` | `/api/me/driver` | Bearer | `200` with the updated driver. A field omitted from the body keeps its stored value. `status` and `approvedAt` stay as stored. |
+
+Body: `{ "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate" }`. The same keys are accepted with underscores (`first_name`, `last_name`, `phone_number`, `license_state`, `license_expiration_date`).
+
+Success body: `{ "id", "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "approvedAt", "createdAt", "updatedAt" }`. `userId` is the signed-in user.
+
+| Condition | Status | Body |
+| --------- | ------ | ---- |
+| No Bearer token | `401` | `{ "message": "Unauthorized! No token provided." }` |
+| Missing or whitespace-only first name, last name, phone number, license state, or expiration date | `400` | `{ "message": "Missing first name." }` and the matching message for that field |
+| First or last name longer than 255 characters after trim | `400` | `{ "message": "First name too long." }` or `{ "message": "Last name too long." }` |
+| Phone number not in format `xxx-xxx-xxxx` | `400` | `{ "message": "Phone number must be in format 'xxx-xxx-xxxx'." }` |
+| Phone number used by another driver | `400` | `{ "message": "Phone number already taken." }` |
+| License state is not a state abbreviation | `400` | `{ "message": "Invalid license state." }` |
+| Expiration date is not a real `yyyy-mm-dd` date | `400` | `{ "message": "License expiration date must be in format 'yyyy-mm-dd'." }` |
+| The user already has a driver | `400` | `{ "message": "User is already linked to a driver." }` |
+| `GET` or `PUT` when the user has no driver | `404` | `{ "message": "No driver record." }` |
+
 ## Service types
 
 Every route requires a Bearer token and `admin`, `area_admin`, or `maintenance` (`authorizeRoles("admin", "area_admin", "maintenance")`). Admins pass that check.

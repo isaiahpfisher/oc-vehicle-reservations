@@ -77,10 +77,12 @@ describe("App shell (ui-style-system.mdc)", () => {
     // Feature 11 adds Maintenance Needs in Fleet, after Service Types.
     // Feature 15 added Vehicle Type Instructions after Vehicle Types; UI/UX backlog #9 moved them into each type's page.
     // UI/UX backlog #38: the lists that configure the fleet moved from Fleet into a Setup section.
+    // Feature 20 adds Driver sign-up in Trips, after Drivers, for every signed-in user.
     const mainNav = content.querySelector('[aria-label="Main navigation"]');
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
       "Requests",
       "Drivers",
+      "Driver sign-up",
       "Destinations",
       "Vehicles",
       "Issue Reports",
@@ -108,13 +110,15 @@ describe("App shell (ui-style-system.mdc)", () => {
     await openApp("/");
 
     const mainNav = drawer().querySelector('[aria-label="Main navigation"]');
+    // Feature 20 (US-20.1): Driver sign-up has no role list, so maintenance sees it under Trips.
     // UI/UX backlog #28: a user whose only role is maintenance doesn't get Issue Reports.
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
+      "Driver sign-up",
       "Vehicles",
       "Maintenance Needs",
       "Service Types",
     ]);
-    expect(sectionTitles(mainNav)).toEqual(["Fleet", "Setup"]);
+    expect(sectionTitles(mainNav)).toEqual(["Trips", "Fleet", "Setup"]);
   });
 
   // UI/UX backlog #28: another role brings Issue Reports back.
@@ -219,6 +223,7 @@ describe("App shell (ui-style-system.mdc)", () => {
     const tooltips = () =>
       wrapper.findComponent({ name: "VNavigationDrawer" }).findAllComponents({ name: "VTooltip" }).map((tooltip) => tooltip.props());
     expect(tooltips().map(({ text, disabled }) => [text, disabled])).toEqual([
+      ["Driver sign-up", false],
       ["Vehicles", false],
       ["Maintenance Needs", false],
       ["Service Types", false],
