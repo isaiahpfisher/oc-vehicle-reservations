@@ -1,6 +1,6 @@
 # Demo Plan: OC Vehicles
 
-The demo follows one trip from start to finish, told by the people who touch it. A **requester** asks for a vehicle. An **area admin** approves the trip and assigns a vehicle. Something breaks and **maintenance** fixes it. Then the **admin** shows how the whole system is set up. Each act adds a role, so the audience sees the app grow from one simple screen to the full tool.
+The demo follows one trip from start to finish, told by the people who touch it. A **requester** asks for a vehicle. An **area admin** approves the trip and assigns a vehicle. Something breaks and **maintenance** fixes it. Then the **admin** shows how the whole system ifdds a role, so the audience sees the app grow from one simple screen to the full tool.
 
 The plan is modular because the presentation length isn't fixed yet. Each step is marked:
 
