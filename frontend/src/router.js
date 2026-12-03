@@ -81,6 +81,12 @@ const router = createRouter({
       meta: { roles: ["admin", "area_admin"] },
     },
     {
+      path: "/driver-sign-up",
+      name: "driverSignUp",
+      component: () => import("./views/DriverSignUp.vue"),
+      meta: { nav: "Driver sign-up", navGroup: "Trips", icon: "mdi-account-plus-outline" },
+    },
+    {
       path: "/destinations",
       name: "destinations",
       component: () => import("./views/Destinations.vue"),

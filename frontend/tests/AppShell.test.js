@@ -73,10 +73,12 @@ describe("App shell (ui-style-system.mdc)", () => {
     // Pages come from route `meta.nav` (Features 3–8, 10–12), grouped into sections by `meta.navGroup`.
     // Feature 11 adds Maintenance Needs in Fleet, after Service Types.
     // Feature 15 adds Vehicle Type Instructions in Fleet, after Vehicle Types.
+    // Feature 20 adds Driver sign-up in Trips, after Drivers, for every signed-in user.
     const mainNav = content.querySelector('[aria-label="Main navigation"]');
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
       "Requests",
       "Drivers",
+      "Driver sign-up",
       "Destinations",
       "Vehicles",
       "Vehicle Types",
@@ -105,13 +107,15 @@ describe("App shell (ui-style-system.mdc)", () => {
     await openApp("/");
 
     const mainNav = drawer().querySelector('[aria-label="Main navigation"]');
+    // Feature 20 (US-20.1): Driver sign-up has no role list, so maintenance sees it under Trips.
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
+      "Driver sign-up",
       "Vehicles",
       "Issue Reports",
       "Service Types",
       "Maintenance Needs",
     ]);
-    expect(sectionTitles(mainNav)).toEqual(["Fleet"]);
+    expect(sectionTitles(mainNav)).toEqual(["Trips", "Fleet"]);
   });
 
   it("highlights the Sidebar link for the page's section, including nested pages", async () => {
@@ -158,6 +162,7 @@ describe("App shell (ui-style-system.mdc)", () => {
     const tooltips = () =>
       wrapper.findComponent({ name: "VNavigationDrawer" }).findAllComponents({ name: "VTooltip" }).map((tooltip) => tooltip.props());
     expect(tooltips().map(({ text, disabled }) => [text, disabled])).toEqual([
+      ["Driver sign-up", false],
       ["Vehicles", false],
       ["Issue Reports", false],
       ["Service Types", false],
