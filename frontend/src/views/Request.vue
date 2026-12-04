@@ -22,6 +22,7 @@ import DriversField from "../components/requests/DriversField.vue";
 import AssignVehiclesDialog from "../components/requests/AssignVehiclesDialog.vue";
 import ProblemList from "../components/vehicles/ProblemList.vue";
 import NotesThread from "../components/notes/NotesThread.vue";
+import RequestEmails from "../components/requests/RequestEmails.vue";
 import {
   OPEN_STATUSES,
   STATUS_OPTIONS,
@@ -756,6 +757,8 @@ const saveVehicles = async (vehicleIds) => {
             </v-menu>
           </template>
         </SectionCard>
+
+        <RequestEmails v-if="request" :request-id="request.id" />
 
         <SectionCard title="Notes" data-test="request-notes">
           <NotesThread parent-key="vehicleRequestId" :parent-id="request.id" />

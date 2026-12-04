@@ -22,6 +22,11 @@ process.env.DB_NAME = workerDatabase(process.env.DB_NAME, process.env.JEST_WORKE
 delete process.env.GOOGLE_MAPS_API_KEY;
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+delete process.env.MAIL_HOST;
+delete process.env.MAIL_PORT;
+delete process.env.MAIL_USER;
+delete process.env.MAIL_PASSWORD;
+delete process.env.MAIL_FROM;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, ...args) => {
   if (String(url).includes("googleapis.com")) {

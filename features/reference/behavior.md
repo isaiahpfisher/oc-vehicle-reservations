@@ -242,6 +242,18 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Maintenance needs start from the issue report | On a `maintenance` issue report with no linked need, managers see **Create maintenance need**, which opens `/maintenance-needs/new?issueReportId=` filled in from the report (title from the description, vehicle, description, maintenance assignee, out of service, priority None, status Open). Create and Cancel return to the report, which then shows **View maintenance need**. The API keeps body fields and copies only missing ones from the report. The list no longer has this action. | Feature 14, US-14.7; Feature 11, US-11.2 |
 | Moved to maintenance closes a report | Status `moved_to_maintenance` (**Moved to maintenance**) closes a report whose work moved to a maintenance need. It behaves like **Resolved**: it needs a date (labelled **Moved on**, defaulting to today), shows its own chip, meaning, and filter option. Creating a maintenance need from a report sets the report to it automatically (dated today, in the same transaction); managers can also set it by hand. | Feature 14, US-14.7 |
 
+## Emails
+
+| Rule | Enforcement | Provenance |
+| ---- | ----------- | ---------- |
+| Mail goes to the user's Google email | The recipient address is the email stored at Google sign-in. The message is sent from `MAIL_FROM` through `MAIL_HOST`. Without `MAIL_HOST` and `MAIL_FROM`, the send is logged and skipped. A configured server that rejects the message is logged, and that request action fails. Tests record the message and do not open a connection. | Feature 16, Assumptions |
+| Each vehicle has one reservation email | Created with the vehicle. An area admin of that vehicle's area edits it on the vehicle page and saves with **Save**. A system admin sees the values and cannot save them (`403` `{ "message": "Area admin of this vehicle's area required." }`). Blank fields are stored as null. | Feature 16, FR-002, FR-003, FR-004 |
+| Status changes email the requester | The subject and body are `Reservation <id> has been set to <status>`, using the stored status. No email when the status does not change. The email is appended to the stream. | Feature 16, FR-005 |
+| Reservation instructions are sent by a function | `sendReservationEmail({ requestId, vehicleId, senderUserId })` delivers one email per current assignment while the request is `reserved`, then records it on the stream. A second call for that assignment does nothing. A later cron feature calls it at the due time. This feature does not schedule it. | Feature 16, FR-006, FR-007, FR-008 |
+| The stream is the request's emails | Status, reservation, and custom emails, oldest first, on the request page under **Emails**. The requester, system admins, and area admins of the request's area can read and send. Anyone else gets `403`. | Feature 16, FR-009, FR-010, FR-012 |
+| A custom email goes to the other people on the request | One text field. Recipients are the requester and the area admins of the request's area, excluding the sender. System admins are not recipients. Empty text is `400` `{ "message": "Missing email." }`. | Feature 16, FR-011 |
+| Staff emails show Unread until the requester opens the request | Admins and area admins see **Unread** or **Read**. The requester does not. Opening the request as the requester marks staff emails read. An admin or area admin opening it does not. | Feature 16, FR-013, FR-014 |
+
 ## UI/UX backlog changes (scratch branch, not yet specced)
 
 Rules changed or added while working through `docs/ui-ux-backlog.md` (item numbers in parentheses). Where this section and an earlier row disagree, this section is current; fold it into the owning feature's spec and rows when the spec is written.

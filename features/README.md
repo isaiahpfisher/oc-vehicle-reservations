@@ -21,6 +21,7 @@ No application code may be written unless it maps to a requirement in one of the
 | 4 | [feature-4-faculty-management.md](./feature-4-faculty-management.md) | `feature/4-faculty-management` | Feature 1 (auth) |
 | 6 | [feature-6-destinations.md](./feature-6-destinations.md) | `feature/6-destinations` | Feature 3 (roles) |
 | 7 | [feature-7-drivers.md](./feature-7-drivers.md) | `feature/7-drivers` | Feature 1 (users), Feature 3 (roles) |
+| 16 | [feature-16-emails.md](./feature-16-emails.md) | `feature/16-emails` | Feature 3 (roles), Feature 5 (vehicles), Feature 8 (requests) |
 
 New features: follow [framework.md](./framework.md#feature-spec-template) — **Status**, **Input**, **FR-00N**, **SC-00N**, **Key Entities**, Gherkin, **Agent implementation request**, **Definition of Done**.
 
