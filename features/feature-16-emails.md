@@ -92,7 +92,7 @@
 - Assigning a vehicle is what sets a request to `reserved` (Feature 8). Only an admin or area admin can assign a vehicle, so a reservation email is staff-caused.
 - A reservation email section with a null field omits that heading from the sent body. Make and model are always included.
 - `sendReservationEmail` records the current assignment id. Removing the vehicle before that call means there is nothing to send. Assigning it again creates a new assignment, which can be sent.
-- Mail delivery uses the app's configured mail transport. This feature does not specify the mailbox vendor or a schedule.
+- Outbound mail is SMTP. `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, and `MAIL_FROM` configure it. `MAIL_FROM` is the mailbox the message is sent from. Each recipient address is that user's email from Google sign-in. Tests record the message and do not open a connection. The mailbox vendor is whoever hosts that SMTP server.
 
 ## Edge Cases
 
@@ -589,7 +589,7 @@ Do not implement behavior not in this spec.
 
 ## Out of Scope
 
-- Choosing an email vendor. The app needs a configured mail transport; this feature does not name one.
+- Naming a mailbox vendor. Outbound mail is SMTP configured by `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, and `MAIL_FROM`.
 - Scheduling reservation emails, including AWS EventBridge, a job secret, and `POST /api/jobs/reservation-emails`.
 - Deciding when a reservation email is due. **FR-008** records the due times for the later cron feature.
 - Drivers and maintenance users reading or receiving the stream.

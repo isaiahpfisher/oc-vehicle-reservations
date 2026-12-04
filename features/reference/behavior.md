@@ -246,6 +246,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 
 | Rule | Enforcement | Provenance |
 | ---- | ----------- | ---------- |
+| Mail goes to the user's Google email | The recipient address is the email stored at Google sign-in. The message is sent from `MAIL_FROM` through `MAIL_HOST`. Without `MAIL_HOST` and `MAIL_FROM`, the send is logged and skipped. A configured server that rejects the message is logged, and that request action fails. Tests record the message and do not open a connection. | Feature 16, Assumptions |
 | Each vehicle has one reservation email | Created with the vehicle. An area admin of that vehicle's area edits it on the vehicle page and saves with **Save**. A system admin sees the values and cannot save them (`403` `{ "message": "Area admin of this vehicle's area required." }`). Blank fields are stored as null. | Feature 16, FR-002, FR-003, FR-004 |
 | Status changes email the requester | The subject and body are `Reservation <id> has been set to <status>`, using the stored status. No email when the status does not change. The email is appended to the stream. | Feature 16, FR-005 |
 | Reservation instructions are sent by a function | `sendReservationEmail({ requestId, vehicleId, senderUserId })` delivers one email per current assignment while the request is `reserved`, then records it on the stream. A second call for that assignment does nothing. A later cron feature calls it at the due time. This feature does not schedule it. | Feature 16, FR-006, FR-007, FR-008 |
