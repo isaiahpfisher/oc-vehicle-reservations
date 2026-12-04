@@ -31,14 +31,14 @@
 **Independent test:** Change a request status and see the status sentence in the requester's email and on the stream
 **Acceptance scenarios:** see ### US-16.2 under Acceptance Criteria
 
-### US-16.3: Email vehicle instructions before the trip
+### US-16.3: Send a vehicle's reservation email
 
 **As a** requester
-**I want** each reserved vehicle's instructions before the trip starts
-**So that** I know where the vehicle is and how to pick it up and return it
+**I want** each reserved vehicle's instructions emailed to me
+**So that** a later cron feature can send them before the trip starts
 
 **Priority:** P1
-**Independent test:** Reserve a vehicle and run the scheduled job at the due time; the requester receives that vehicle's reservation email once
+**Independent test:** Call `sendReservationEmail` for a reserved vehicle; the requester receives that vehicle's reservation email once
 **Acceptance scenarios:** see ### US-16.3 under Acceptance Criteria
 
 ### US-16.4: Read and write the email stream
@@ -72,12 +72,12 @@
 - **FR-003**: The reservation email stores `pickup_instructions`, `parking_space`, `key_pickup`, `return_instructions`, `gas_instructions`, `cleaning_instructions`, `key_return`, and `point_of_contact`. Each value is trimmed. Blank is stored as null.
 - **FR-004**: Only an area admin of the vehicle's area may save the reservation email. A system admin who is not an area admin of that area receives `403`. An area admin of a different area receives `403`.
 - **FR-005**: When a request's `status` changes, the requester is emailed `Reservation <id> has been set to <status>`. `<id>` is that request's `id` and `<status>` is the new stored status. Request `12` moved to `reserved` sends `Reservation 12 has been set to reserved`. That sentence is the subject and the body. The email is appended to that request's stream.
-- **FR-006**: A request with status `reserved` and at least one assigned vehicle gets one reservation email per assigned vehicle, sent to the requester. The body is the vehicle's reservation email, described under Screen Requirements. The subject is `Reservation <id> Pick Up Instructions`, with that request's `id`. Request `12` sends `Reservation 12 Pick Up Instructions`. The body begins with `Reservation <id>` in the same way.
-- **FR-007**: The reservation email is due 24 hours before `start_at` in `America/Chicago`. An all-day request is due at 8:00am `America/Chicago` on the calendar day before `start_at`. If the request becomes `reserved` after that time, or the due time has already passed, the email is sent immediately. A request that is not `reserved` when the send runs is skipped. Each vehicle is sent at most once for that assignment.
-- **FR-008**: An AWS schedule runs the due-email job. The job is `POST /api/jobs/reservation-emails` with header `x-job-secret` equal to the server secret. A missing or wrong secret returns `401`. Signed-in users cannot run the job.
+- **FR-006**: A request with status `reserved` and at least one assigned vehicle can send one reservation email per assigned vehicle to the requester. The body is the vehicle's reservation email, described under Screen Requirements. The subject is `Reservation <id> Pick Up Instructions`, with that request's `id`. Request `12` sends `Reservation 12 Pick Up Instructions`. The body begins with `Reservation <id>` in the same way. This feature does not decide when the email is sent.
+- **FR-007**: `sendReservationEmail({ requestId, vehicleId, senderUserId })` in `backend/app/services/requestEmails.js` sends one reservation email when that request is `reserved` and that vehicle is on the current assignment, and that assignment has not already been sent. It delivers the mail and appends the email to the stream with `tracks_read` true. `senderUserId` may be null. It does nothing when the request is not `reserved`, the vehicle is not assigned, or that assignment was already sent.
+- **FR-008**: This feature does not schedule emails and does not add a job route. A later cron feature calls `sendReservationEmail` for each assignment that is due. Due means 24 hours before `start_at` in `America/Chicago`. An all-day request is due at 8:00am `America/Chicago` on the calendar day before `start_at`. If the request becomes `reserved` after that time, or the due time has already passed, the later feature calls `sendReservationEmail` immediately.
 - **FR-009**: The people who can view and send on a request are the requester, every system admin, and every area admin of the request's area. A custom email is delivered only to the requester and the area admins of the request's area, excluding the sender. System admins are not recipients. Drivers and maintenance users are not people on the request for email.
-- **FR-010**: The requester sees the email stream only on requests they created. An area admin sees streams for requests in their areas. A system admin sees every stream. Anyone else receives `403` for the stream and for sending.
-- **FR-011**: A person who can see a stream can send one custom email. The body is required and trimmed. Empty or whitespace is `400` `{ "message": "Missing email." }`. Recipients are the requester and the area admins of the request's area, excluding the sender. It is still appended to the stream.
+- **FR-010**: The requester sees the email stream only on requests they created. An area admin sees streams for requests in their areas. A system admin sees every stream. Anyone else receives `403` `{ "message": "You cannot view emails for this request." }` for the stream and for sending.
+- **FR-011**: A person who can see a stream can send one custom email. The body is required and trimmed. Empty or whitespace is `400` `{ "message": "Missing email." }`. The subject is `Reservation <id>` with that request's `id`. The body is the message. Recipients are the requester and the area admins of the request's area, excluding the sender. It is still appended to the stream.
 - **FR-012**: The stream lists status emails, reservation emails, and custom emails in the order they were sent.
 - **FR-013**: A status email, reservation email, or custom email sent by an admin or area admin starts unread. The requester does not see a read tag. Admins and area admins see **Unread** or **Read**. A custom email sent by the requester has no read tag. A status email caused by the requester has no read tag.
 - **FR-014**: When the requester opens their request page, every unread staff email on that request becomes read. An admin or area admin opening the page does not change read state.
@@ -87,32 +87,30 @@
 ## Assumptions
 
 - Feature 3 roles, Feature 5 vehicles, and Feature 8 vehicle requests are already on `dev`. This feature does not change their specs. The new vehicle section and the request stream are specified here.
-- Campus local time is `America/Chicago`.
+- Campus local time is `America/Chicago`. The later cron feature uses it for the due times in **FR-008**.
 - Status words in the email are the stored values: `pending`, `awaiting_vehicle`, `reserved`, `returned`, `cancelled`, `denied`.
 - Assigning a vehicle is what sets a request to `reserved` (Feature 8). Only an admin or area admin can assign a vehicle, so a reservation email is staff-caused.
 - A reservation email section with a null field omits that heading from the sent body. Make and model are always included.
-- Removing a vehicle before its reservation email is sent cancels that send. Assigning it again schedules a new send.
-- The AWS schedule is EventBridge (or an equivalent AWS cron) calling the job route. Mail delivery uses the app's configured mail transport. This feature does not specify the mailbox vendor.
-- The job secret is server configuration. It is not a user password and it is not returned by any API.
+- `sendReservationEmail` records the current assignment id. Removing the vehicle before that call means there is nothing to send. Assigning it again creates a new assignment, which can be sent.
+- Mail delivery uses the app's configured mail transport. This feature does not specify the mailbox vendor or a schedule.
 
 ## Edge Cases
 
 - Empty reservation-email fields → saved as null and omitted from the sent body.
 - System admin, or area admin of another area, saves a reservation email → `403` `{ "message": "Area admin of this vehicle's area required." }`.
 - Request status does not change → no status email.
-- Request is cancelled, denied, returned, or otherwise not `reserved` before the reservation email is sent → no reservation email.
-- The same assigned vehicle is still `reserved` when the job runs again → no second email.
-- Two vehicles on one reserved request → two reservation emails.
+- `sendReservationEmail` for a request that is not `reserved`, or for a vehicle that is not assigned → nothing is sent.
+- `sendReservationEmail` for an assignment that was already sent → no second email.
+- Two vehicles on one reserved request → two calls send two reservation emails.
 - Custom email body empty or whitespace → `400` `{ "message": "Missing email." }`.
 - The requester sends a custom email and the request's area has no area admin → the email is stored on the stream and no mail is delivered.
 - Requester opens another person's request → `403`, and no read state changes.
-- Job secret missing or wrong → `401` `{ "message": "Unauthorized! No job secret provided." }`.
-- Maintenance user or a user who is not the requester opens a stream → `403`.
+- Maintenance user or a user who is not the requester opens a stream → `403` `{ "message": "You cannot view emails for this request." }`.
 
 ## Success Criteria
 
 - **SC-001**: Every Gherkin scenario has at least one automated test before merge.
-- **SC-002**: A requester receives a status email on each status change and one reservation email per reserved vehicle at the due time.
+- **SC-002**: A requester receives a status email on each status change. `sendReservationEmail` delivers one reservation email per current vehicle assignment on a reserved request.
 - **SC-003**: A requester, an area admin of the request's area, and a system admin can read that request's stream and send a message to the requester and the area admins of its area, excluding the sender.
 - **SC-004**: Staff emails show unread to admins and area admins until the requester opens the request.
 - **SC-005**: `npm test` passes for the email API, the scheduled job, and the request and vehicle screens.
@@ -148,7 +146,8 @@
 | `PUT` | `/api/vehicles/:vehicleId/reservation-email` | Area admin of the vehicle's area | Replace the reservation email fields |
 | `GET` | `/api/requests/:requestId/emails` | Requester of that request, area admin of its area, or system admin | List the stream |
 | `POST` | `/api/requests/:requestId/emails` | Same as the stream list | Send a custom email to the requester and the area admins of the request's area, excluding the sender |
-| `POST` | `/api/jobs/reservation-emails` | `x-job-secret` | Send reservation emails that are due |
+
+`sendReservationEmail` is a function in `backend/app/services/requestEmails.js`, not an HTTP route. The later cron feature calls it.
 
 `GET /api/requests/:requestId` by the requester also marks that request's unread staff emails read. The request response itself stays the Feature 8 response.
 
@@ -393,57 +392,39 @@ Unique on (`request_email_id`, `user_id`).
 - **When** an admin reads the stream
 - **Then** that status email has read state `null`
 
-### US-16.3 — Email vehicle instructions before the trip
+### US-16.3 — Send a vehicle's reservation email
 
-#### Scenario: Scheduled job sends the reservation email 24 hours before the trip
+#### Scenario: Sending a reservation email delivers the pickup instructions
 
 - **Given** request `12` is `reserved` with a Toyota Sienna whose reservation email has a parking space of `Lot C, space 12`
-- **And** `start_at` is 3:00pm `America/Chicago` on a dated day
-- **When** the job runs at 3:00pm `America/Chicago` the day before
+- **When** `sendReservationEmail` is called for that vehicle
 - **Then** the requester is emailed with subject `Reservation 12 Pick Up Instructions`
 - **And** the body contains `Toyota Sienna` and `Lot C, space 12`
+- **And** a heading whose field is null is omitted
 
-#### Scenario: All-day reservation email is sent at 8:00am the day before
+#### Scenario: Reservation email is on the stream
 
-- **Given** request `12` is `reserved`, all-day, and starts on a dated day
-- **When** the job runs at 8:00am `America/Chicago` on the day before that date
-- **Then** the requester receives the vehicle's reservation email
-
-#### Scenario: Reservation email is sent immediately inside 24 hours
-
-- **Given** a request becomes `reserved` with a vehicle and `start_at` is less than 24 hours away
-- **When** the assignment is saved
-- **Then** the requester is emailed that vehicle's reservation email without waiting for the next day
-
-#### Scenario: Scheduled job does not send before the email is due
-
-- **Given** a reserved request is due tomorrow at 3:00pm `America/Chicago`
-- **When** the job runs today at 2:00pm `America/Chicago`
-- **Then** no reservation email is sent
-
-#### Scenario: Cancelled request does not receive the reservation email
-
-- **Given** a reserved request is cancelled before its reservation email is sent
-- **When** the job runs after the original due time
-- **Then** no reservation email is sent
+- **Given** `sendReservationEmail` sent request `12`'s vehicle instructions
+- **When** an admin reads the stream
+- **Then** that email is on the stream with kind `reservation` and read state `unread`
 
 #### Scenario: Reservation email is sent once per vehicle
 
 - **Given** a reserved vehicle's reservation email was already sent
-- **When** the job runs again
+- **When** `sendReservationEmail` is called again for that assignment
 - **Then** that vehicle is not emailed again
+
+#### Scenario: A request that is not reserved is not emailed
+
+- **Given** request `12` has a vehicle and its status is not `reserved`
+- **When** `sendReservationEmail` is called for that vehicle
+- **Then** no reservation email is sent
 
 #### Scenario: Two vehicles send two reservation emails
 
 - **Given** a reserved request has two vehicles
-- **When** their reservation emails are due
+- **When** `sendReservationEmail` is called for each vehicle
 - **Then** the requester receives one email for each vehicle
-
-#### Scenario: Unauthenticated caller cannot run the reservation email job
-
-- **Given** I do not have the job secret
-- **When** I request `POST /api/jobs/reservation-emails`
-- **Then** the API returns `401` with `{ message: "Unauthorized! No job secret provided." }`
 
 ### US-16.4 — Read and write the email stream
 
@@ -552,14 +533,11 @@ Unique on (`request_email_id`, `user_id`).
 | US-16.2 | Status email is on the stream | `frontend/tests/Emails.test.js` | `Status email is on the stream` |
 | US-16.2 | Admin status email starts unread | `backend/tests/emails.test.js` | `Admin status email starts unread` |
 | US-16.2 | Requester status change has no read tag | `backend/tests/emails.test.js` | `Requester status change has no read tag` |
-| US-16.3 | Scheduled job sends the reservation email 24 hours before the trip | `backend/tests/emails.test.js` | `Scheduled job sends the reservation email 24 hours before the trip` |
-| US-16.3 | All-day reservation email is sent at 8:00am the day before | `backend/tests/emails.test.js` | `All-day reservation email is sent at 8:00am the day before` |
-| US-16.3 | Reservation email is sent immediately inside 24 hours | `backend/tests/emails.test.js` | `Reservation email is sent immediately inside 24 hours` |
-| US-16.3 | Scheduled job does not send before the email is due | `backend/tests/emails.test.js` | `Scheduled job does not send before the email is due` |
-| US-16.3 | Cancelled request does not receive the reservation email | `backend/tests/emails.test.js` | `Cancelled request does not receive the reservation email` |
+| US-16.3 | Sending a reservation email delivers the pickup instructions | `backend/tests/emails.test.js` | `Sending a reservation email delivers the pickup instructions` |
+| US-16.3 | Reservation email is on the stream | `backend/tests/emails.test.js` | `Reservation email is on the stream` |
 | US-16.3 | Reservation email is sent once per vehicle | `backend/tests/emails.test.js` | `Reservation email is sent once per vehicle` |
+| US-16.3 | A request that is not reserved is not emailed | `backend/tests/emails.test.js` | `A request that is not reserved is not emailed` |
 | US-16.3 | Two vehicles send two reservation emails | `backend/tests/emails.test.js` | `Two vehicles send two reservation emails` |
-| US-16.3 | Unauthenticated caller cannot run the reservation email job | `backend/tests/emails.test.js` | `Unauthenticated caller cannot run the reservation email job` |
 | US-16.4 | Requester sees the email stream on their request | `frontend/tests/Emails.test.js` | `Requester sees the email stream on their request` |
 | US-16.4 | Requester does not see another requester's email stream | `backend/tests/emails.test.js` | `Requester does not see another requester's email stream` |
 | US-16.4 | Area admin sees the email stream for a request in their area | `frontend/tests/Emails.test.js` | `Area admin sees the email stream for a request in their area` |
@@ -612,6 +590,8 @@ Do not implement behavior not in this spec.
 ## Out of Scope
 
 - Choosing an email vendor. The app needs a configured mail transport; this feature does not name one.
+- Scheduling reservation emails, including AWS EventBridge, a job secret, and `POST /api/jobs/reservation-emails`.
+- Deciding when a reservation email is due. **FR-008** records the due times for the later cron feature.
 - Drivers and maintenance users reading or receiving the stream.
 - Notes and `include_in_email` from the notes feature.
 - Editing Feature 5 or Feature 8 spec files. Those screens gain the reservation email section and the stream through this feature.
@@ -620,5 +600,6 @@ Do not implement behavior not in this spec.
 
 ## Delivered to later features
 
+- `sendReservationEmail({ requestId, vehicleId, senderUserId })` in `backend/app/services/requestEmails.js`. The cron feature calls it once per assigned vehicle when that email is due (**FR-008**). It composes the pickup instructions, delivers them to the requester, and logs one stream row. It skips a request that is not `reserved` and an assignment that was already sent.
 - A request email stream with status, reservation, and custom messages.
 - A per-vehicle reservation email used as the pre-trip instructions.

@@ -574,6 +574,27 @@ A stop in `destinations` is `{ id }` or `{ name, addressLine1, addressLine2, cit
 
 Requests are never deleted, so these return `400` while a request points at the row: `DELETE /api/destinations/:id`, `/api/vehicles/:id`, `/api/drivers/:id`, `/api/areas/:id`, and `/api/users/:id` (for the user who made the request). Deleting a user who only approved a request clears `approverId`.
 
+## Emails (Feature 16)
+
+| Method | Endpoint | Auth | Success |
+| ------ | -------- | ---- | ------- |
+| `GET` | `/api/vehicles/:vehicleId/reservation-email` | Admin, or area admin of the vehicle's area | `200` with the eight reservation-email fields. Missing text is `null`. |
+| `PUT` | `/api/vehicles/:vehicleId/reservation-email` | Area admin of the vehicle's area | `200` with the saved fields. Blank text is stored as `null`. |
+| `GET` | `/api/requests/:requestId/emails` | Requester, area admin of the request's area, or system admin | `200` array of `{ id, vehicle_request_id, kind, subject, body, sender_user_id, recipient_user_ids, read, sent_at }` in send order. |
+| `POST` | `/api/requests/:requestId/emails` | Same as the list | `201` with the custom email. Body `{ "body": "..." }`. |
+
+`GET /api/requests/:requestId` by the requester marks that request's unread staff emails read. The request body is unchanged.
+
+`sendReservationEmail({ requestId, vehicleId, senderUserId })` in `backend/app/services/requestEmails.js` sends one reservation email for the current assignment. It is not an HTTP route. A later cron feature calls it.
+
+| Condition | Status | Body |
+| --------- | ------ | ---- |
+| System admin, or area admin of another area, saves a reservation email | `403` | `{ "message": "Area admin of this vehicle's area required." }` |
+| Maintenance, or anyone else, reads or sends on a stream | `403` | `{ "message": "You cannot view emails for this request." }` |
+| Custom email body empty or whitespace | `400` | `{ "message": "Missing email." }` |
+
+A custom email's subject is `Reservation <id>`. Its body is the message. Recipients are the requester and the area admins of the request's area, excluding the sender.
+
 ## UI/UX backlog changes (scratch branch, not yet specced)
 
 Added or changed while working through `docs/ui-ux-backlog.md`. Where this section and an earlier row disagree, this section is current; fold it into the owning feature's spec and rows when the spec is written.
