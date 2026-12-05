@@ -17,6 +17,7 @@ import { useRequest } from "../composables/useRequest.js";
 import { useUnsavedChanges } from "../composables/useUnsavedChanges.js";
 import { useRoles } from "../composables/useRoles.js";
 import VehicleFields from "../components/vehicles/VehicleFields.vue";
+import ReservationEmailCard from "../components/vehicles/ReservationEmailCard.vue";
 import SectionCard from "../components/layout/SectionCard.vue";
 import PageShell from "../components/layout/PageShell.vue";
 import MoreActionsMenu from "../components/common/MoreActionsMenu.vue";
@@ -530,6 +531,8 @@ const createMileageLog = async (payload) => {
           </template>
         </dl>
       </SectionCard>
+
+      <ReservationEmailCard v-if="!isCreate && loaded" :vehicle-id="loaded.id" :can-edit="managesArea(loaded.areaId)" />
 
       <!-- New Vehicle: the whole page is the form. -->
       <v-form v-else @submit.prevent="submit">

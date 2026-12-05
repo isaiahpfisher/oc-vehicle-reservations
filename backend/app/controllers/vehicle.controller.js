@@ -468,6 +468,7 @@ exports.create = async (req, res) => {
 
     const vehicle = await db.sequelize.transaction(async (transaction) => {
       const created = await db.vehicle.create(resolved.values, { transaction });
+      await db.vehicleReservationEmail.create({ vehicleId: created.id }, { transaction });
       if (odometer.value !== null) {
         await db.mileageLog.create(
           { vehicleId: created.id, userId: req.user.id, odometerReading: odometer.value, recordedAt: todayString() },
