@@ -70,6 +70,22 @@ export const tripBounds = (request) =>
     ? [localDay(request.startAt), localDay(request.endAt)]
     : [new Date(request.startAt), new Date(request.endAt)];
 
+/** Feature 24 (US-24.4): the trip has started, so the requester or a driver may mark it returned. */
+export const tripHasStarted = (request, now = new Date()) => tripBounds(request)[0] <= now;
+
+/** The trip is over: past its end time, or past the whole last day of an all-day trip. */
+export const tripHasEnded = (request, now = new Date()) => {
+  const [, end] = tripBounds(request);
+  if (request.allDay) end.setDate(end.getDate() + 1);
+  return end <= now;
+};
+
+/** Reserved trips that have started, waiting for the requester to mark them returned; the longest-overdue first. */
+export const tripsToReturn = (requests, now = new Date()) =>
+  requests
+    .filter((request) => request.status === "reserved" && tripHasStarted(request, now))
+    .sort((a, b) => tripBounds(a)[1] - tripBounds(b)[1]);
+
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",

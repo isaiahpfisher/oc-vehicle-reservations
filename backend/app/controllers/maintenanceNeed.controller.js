@@ -127,10 +127,13 @@ const readBody = async (body, user, currentId, preservedIssueReportId = null) =>
   const source = body ?? {};
   const hasIssueReport = Object.prototype.hasOwnProperty.call(source, "issueReportId");
   const issueReportSent = hasIssueReport && source.issueReportId !== null && source.issueReportId !== undefined && source.issueReportId !== "";
-  let issueReportId = hasIssueReport ? null : currentId ? preservedIssueReportId : null;
+  // Feature 24 (US-24.10): an edit that sends back the need's own link isn't linking anything, so anyone who may edit
+  // the need (a maintenance user, too) can save it. Only a new link needs admin or area admin.
+  const keepsLink = !!currentId && issueReportSent && positiveInt(source.issueReportId) === preservedIssueReportId;
+  let issueReportId = hasIssueReport && !keepsLink ? null : currentId ? preservedIssueReportId : null;
   let values = source;
 
-  if (issueReportSent) {
+  if (issueReportSent && !keepsLink) {
     if (!mayLinkIssueReport(user)) {
       return fail(400, "Issue report id must be null.");
     }

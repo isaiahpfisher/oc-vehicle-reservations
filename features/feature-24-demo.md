@@ -90,6 +90,26 @@
 **Independent test:** On the page of a user with no driver, **Add driver** opens the new driver form with that user already chosenf
 **Acceptance scenarios:** see ### US-24.9 under Acceptance Criteria
 
+### US-24.10: Needs close only on purpose
+
+**As a** maintenance user
+**I want** a maintenance need to stay open until I close it, and to be able to edit needs made from issue reports
+**So that** logging partial work doesn't mark a need completed, and I can fix it if it does
+
+**Priority:** P1
+**Independent test:** Logging service from a need leaves it Open; a maintenance user can reopen a need made from an issue report
+**Acceptance scenarios:** see ### US-24.10 under Acceptance Criteria
+
+### US-24.11: Demo with realistic data
+
+**As a** member of the project team
+**I want** a seed made for demos, with realistic OC data and each of us in a different role
+**So that** non-technical audiences see a believable campus, not a wall of warnings
+
+**Priority:** P2
+**Independent test:** After `npm run seed -- --demo`, each team member signs in to their demo role and finds work waiting for them
+**Acceptance scenarios:** see ### US-24.11 under Acceptance Criteria
+
 ---
 
 ## Requirements
@@ -100,6 +120,8 @@
 - **FR-002**: The requester or a driver linked to the trip can mark a reserved trip returned once it has started.
 - **FR-003**: All text meets WCAG AAA contrast: 7:1 for normal text, 4.5:1 for large text.
 - **FR-004**: The driver picker on a request lists only drivers whose license is valid through the trip's end date.
+- **FR-005**: `npm run seed -- --demo` seeds a demo dataset in place of the development one. It has realistic OC areas, people, vehicles, places, and trips around the day it runs, and few vehicle problems. The team's accounts get demo roles: `isaiah.fisher@eagles.oc.edu` admin, `j.walraven@eagles.oc.edu` area admin for Athletics, `lana.n.cutter@eagles.oc.edu` maintenance, `connor.giese@eagles.oc.edu` requester with an approved driver record, and `kathryn.murphy@eagles.oc.edu` requester. `--keep` and `--google` work the same way. The development seed (Feature 3 FR-016) is unchanged.
+- **FR-006**: Changes Feature 3 FR-017: Google sign-in in development gives a `TEAM_ADMINS` email the `admin` role only when the account has no roles, so a role from the demo seed or an admin stays.
 
 ---
 
@@ -111,6 +133,7 @@
 
 - Default area deleted → user's `defaultAreaId` becomes null and the next new request starts blank
 - A driver's license expires on the trip's last day → listed
+- Demo data is relative to the day the seed runs. Seed it on the day of the demo (or the night before); a trip marked returned during one demo stays returned until the next seed
 
 ## Success Criteria
 
@@ -120,6 +143,7 @@
 - **SC-004**: A driver whose license ends before the trip does can't be picked.
 - **SC-005**: An automated check fails if any theme color used for text drops below 7:1 (FR-003).
 - **SC-006**: `npm test` passes.
+- **SC-007**: In the demo seed, at most three vehicles show a problem, and at most one upcoming trip has a vehicle problem.
 
 ## API Requirements
 
@@ -250,6 +274,15 @@ No new endpoints.
 - When I click Mark returned and confirm
 - Then I see a prompt to report an issue if there is any
 
+#### Scenario: My Requests lists trips to return
+
+- Given I made a reserved trip that ended yesterday and one that starts next week
+- When I open My Requests
+- Then a Trips to return card at the top lists the ended trip, marked as ended, with a Mark returned button
+- And it doesn't list the trip that hasn't started
+- When I click Mark returned and confirm
+- Then the trip is returned and the row asks whether anything was wrong with a vehicle
+
 ---
 
 ### US-24.6: Only pick drivers who can drive the trip
@@ -331,6 +364,51 @@ No new endpoints.
 
 ---
 
+### US-24.10: Needs close only on purpose
+
+#### Scenario: Logging service leaves the need open
+
+- Given I am on an open maintenance need
+- When I log service for it without checking "Mark the maintenance need completed"
+- Then the service log is saved and the need is still open
+
+#### Scenario: Maintenance user updates a need made from an issue report
+
+- Given I am a maintenance user and a need was made from an issue report
+- When I change its status
+- Then it is saved
+- And linking it to a different issue report is still refused
+
+---
+
+### US-24.11: Demo with realistic data
+
+#### Scenario: Demo seed gives each team member a demo role
+
+- Given the demo seed has run
+- Then Isaiah is an admin, J is an area admin for Athletics, Lana is a maintenance user, and Connor and Kathryn are requesters
+- And Connor is an approved driver linked to his account
+
+#### Scenario: Demo seed has work waiting for each role
+
+- Given the demo seed has run
+- Then Athletics has requests to approve and a trip waiting for vehicles, maintenance has open needs, and Connor has a trip to mark returned
+- And every trip follows the same rules as the API
+
+#### Scenario: Demo fleet has few problems
+
+- Given the demo seed has run
+- Then only one vehicle is out of service, one has service coming due, and one is retired
+- And only one upcoming trip has a vehicle problem
+
+#### Scenario: Google sign-in keeps a team member's role
+
+- Given developer sign-in is on and a team member already has the maintenance role
+- When they sign in with Google
+- Then they are still only a maintenance user
+
+---
+
 ## Test Coverage Map
 
 | Story   | Scenario                                                | Test file                                | Test name                                                 |
@@ -347,6 +425,7 @@ No new endpoints.
 | US-24.4 | Can't mark a non-reserved trip returned                 | `backend/tests/vehicleRequests.test.js`  | `Can't mark a non-reserved trip returned`                 |
 | US-24.4 | Driver-user can't change other statuses or edit         | `backend/tests/vehicleRequests.test.js`  | `Driver-user can't change other statuses or edit`         |
 | US-24.4 | Mark returned, then report an issue                     | `frontend/tests/VehicleRequests.test.js` | `Mark returned, then report an issue`                     |
+| US-24.4 | My Requests lists trips to return                       | `frontend/tests/VehicleRequests.test.js` | `My Requests lists trips to return`                       |
 | US-24.6 | Driver picker hides drivers whose license is expired    | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
 | US-24.6 | Selectable drivers are limited to the trip's end date   | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
 | US-24.6 | Driver picker hides drivers whose license ends mid-trip | `frontend/tests/VehicleRequests.test.js` | `Driver picker hides drivers whose license ends mid-trip` |
@@ -357,9 +436,15 @@ No new endpoints.
 | US-24.8 | Phone number is formatted as typed                      | `frontend/tests/DriverSignUp.test.js`    | `Phone number is formatted as typed`                      |
 | US-24.8 | Sign-up saves email and returns to the profile          | `frontend/tests/DriverSignUp.test.js`    | `Sign-up saves email and returns to the profile`          |
 | US-24.8 | API requires a valid email                              | `backend/tests/driverSignUp.test.js`     | `API requires a valid email`                              |
+| US-24.10 | Logging service leaves the need open                   | `frontend/tests/MaintenanceNeeds.test.js` | `Logging service leaves the need open`                   |
+| US-24.10 | Maintenance user updates a need made from an issue report | `backend/tests/maintenanceNeeds.test.js` | `Maintenance user updates a need made from an issue report` |
 | US-24.9 | Add driver pre-fills the user                           | `frontend/tests/UserDetails.test.js`, `frontend/tests/DriverForm.test.js` | `Add driver pre-fills the user`  |
+| US-24.11 | Demo seed gives each team member a demo role           | `backend/tests/seedDemo.test.js`         | `Demo seed gives each team member a demo role`           |
+| US-24.11 | Demo seed has work waiting for each role               | `backend/tests/seedDemo.test.js`         | `Demo seed has work waiting for each role`               |
+| US-24.11 | Demo fleet has few problems                            | `backend/tests/seedDemo.test.js`         | `Demo fleet has few problems`                            |
+| US-24.11 | Google sign-in keeps a team member's role              | `backend/tests/devLogin.test.js`         | `Google sign-in keeps a team member's role`              |
 
-Earlier features' tests that this feature changes get a comment naming the US-24 story: Feature 20's sign-up nav link and phone format, Feature 3's `PUT /api/users/:id` body, and Feature 21's activity card (US-21.2).
+Earlier features' tests that this feature changes get a comment naming the US-24 story: Feature 20's sign-up nav link and phone format, Feature 3's `PUT /api/users/:id` body and FR-017 team admin sign-in, and Feature 21's activity card (US-21.2).
 
 ---
 
@@ -381,8 +466,8 @@ Do not implement behavior not in this spec.
 
 ## Definition of Done
 
-- [ ] Backend and frontend implemented per this spec (**FR-001**–**FR-004** satisfied)
-- [ ] **Success Criteria (SC-001**–**SC-006)** met
+- [ ] Backend and frontend implemented per this spec (**FR-001**–**FR-006** satisfied)
+- [ ] **Success Criteria (SC-001**–**SC-007)** met
 - [ ] All mapped tests pass (`npm test`)
 - [ ] Test Coverage Map complete
 - [ ] `features/reference/data-model.md` and `ERD.md` updated

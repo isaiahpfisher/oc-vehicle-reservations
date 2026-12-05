@@ -91,9 +91,10 @@ exports.login = async (req, res) => {
       await user.save();
     }
 
-    // Feature 3 FR-017: in development the project team is always an admin.
-    if (authConfig.devLogin.enabled() && isTeamAdmin(email)) {
-      await db.role.findOrCreate({ where: { userId: user.id, role: "admin", areaId: null } });
+    // Feature 3 FR-017: in development the project team is an admin. Feature 24 FR-006: only an account with no roles,
+    // so a role from the demo seed or an admin stays.
+    if (authConfig.devLogin.enabled() && isTeamAdmin(email) && !(await db.role.count({ where: { userId: user.id } }))) {
+      await db.role.create({ userId: user.id, role: "admin", areaId: null });
     }
 
     return await sendSignedIn(res, user);

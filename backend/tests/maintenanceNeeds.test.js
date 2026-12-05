@@ -1,6 +1,8 @@
 /**
  * Feature 11 — Maintenance Needs
  * Spec: features/feature-11-maintenance-needs.md
+ * Feature 24 — Demo Feedback (US-24.10 maintenance users edit needs made from issue reports)
+ * Spec: features/feature-24-demo.md
  */
 import request from "supertest";
 import app from "../server.js";
@@ -622,6 +624,49 @@ describe("Feature 11 — Maintenance Needs", () => {
 
       expect(response.status).toBe(403);
       expect(response.body).toEqual({ message: "One of these roles is required: admin, area_admin, maintenance." });
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.10 — Needs close only on purpose", () => {
+    it("Maintenance user updates a need made from an issue report", async () => {
+      await seedFleet();
+      const { user: admin } = await signIn(["admin"]);
+      const { headers, user: mechanic } = await signIn(["maintenance"], { email: "hector@oc.edu" });
+      const report = await db.issueReport.create({
+        vehicleId: 1,
+        authorId: admin.userId,
+        type: "maintenance",
+        description: "Scratch on the passenger door.",
+        status: "moved_to_maintenance",
+        resolvedAt: todayString(),
+      });
+      const other = await db.issueReport.create({
+        vehicleId: 1,
+        authorId: admin.userId,
+        type: "maintenance",
+        description: "Dent on the bumper.",
+        status: "pending",
+      });
+      const need = await createNeed({ authorId: admin.userId, issueReportId: report.id, status: "Completed", resolvedAt: todayString() });
+
+      // The form sends the need's own link back with every save; that's no change, so it's allowed.
+      const reopened = await request(app)
+        .put(`/api/maintenance-needs/${need.id}`)
+        .set(headers)
+        .send(validBody({ status: "Open", assigneeId: mechanic.userId, issueReportId: report.id }));
+      expect(reopened.status).toBe(200);
+      expect(reopened.body).toMatchObject({ status: "Open", resolvedAt: null, issueReportId: report.id });
+
+      // Linking a different report still needs admin or area admin.
+      const relinked = await request(app)
+        .put(`/api/maintenance-needs/${need.id}`)
+        .set(headers)
+        .send(validBody({ issueReportId: other.id }));
+      expect(relinked.status).toBe(400);
+      expect(relinked.body).toEqual({ message: "Issue report id must be null." });
+      expect((await db.maintenanceNeed.findByPk(need.id)).issueReportId).toBe(report.id);
     });
   });
 });

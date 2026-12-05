@@ -34,6 +34,7 @@ import {
   toDateInput,
   toTimeInput,
   tripBounds,
+  tripHasStarted,
   tripTitle,
   vehicleLabel,
 } from "../models/requests.js";
@@ -442,7 +443,7 @@ const cancelRequest = async () => {
 const showYourTrip = computed(
   () => !!request.value && !canManage.value && (isOwner.value || request.value.isDriver) && request.value.status === "reserved",
 );
-const tripStarted = computed(() => !!request.value && tripBounds(request.value)[0] <= new Date());
+const tripStarted = computed(() => !!request.value && tripHasStarted(request.value));
 const tripStartDay = computed(() =>
   request.value ? tripBounds(request.value)[0].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "",
 );

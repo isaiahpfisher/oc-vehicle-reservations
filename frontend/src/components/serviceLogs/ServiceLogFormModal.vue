@@ -37,7 +37,8 @@ const wholeMiles = (value) => {
   if (!/^-?\d+$/.test(text)) return "Mileage must be a whole number.";
   return Number(text) >= 0 || "Mileage must be zero or greater.";
 };
-const completeNeed = ref(true);
+// Feature 24 (US-24.10): off until chosen; logging work doesn't always finish the need.
+const completeNeed = ref(false);
 
 const blank = () => ({
   userId: null,
@@ -72,7 +73,7 @@ watch(
           maintenanceNeedId: props.presetNeedId ?? null,
         };
     formError.value = "";
-    completeNeed.value = true;
+    completeNeed.value = false;
   },
 );
 

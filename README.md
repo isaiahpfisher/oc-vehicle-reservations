@@ -97,7 +97,7 @@ To test role-based access, seed realistic users and sign in as them without Goog
 npm run seed -- --keep you@eagles.oc.edu   # replaces users, sessions, roles, and areas; --keep preserves your account
 ```
 
-The seed always creates the project team (`isaiah.fisher@eagles.oc.edu`, `lana.n.cutter@eagles.oc.edu`, `j.walraven@eagles.oc.edu`) as admins, so they can sign in with Google right after seeding without `make-admin`. With `DEV_LOGIN=true` (never in production), Google sign-in also gives these accounts the admin role, even on a database that was never seeded. Re-run it any time to reset to the same data. The backend (server and scripts) reads `backend/.env`, falling back to the repo-root `.env`, from whatever directory you start it in.
+The seed always creates the project team (`isaiah.fisher@eagles.oc.edu`, `lana.n.cutter@eagles.oc.edu`, `j.walraven@eagles.oc.edu`) as admins, so they can sign in with Google right after seeding without `make-admin`. With `DEV_LOGIN=true` (never in production), Google sign-in also gives these accounts the admin role when they have no roles, even on a database that was never seeded. Re-run it any time to reset to the same data. The backend (server and scripts) reads `backend/.env`, falling back to the repo-root `.env`, from whatever directory you start it in.
 
 Then set `DEV_LOGIN=true` in your `.env`, restart the backend, and use the **Developer sign-in** form under the Google button on the login page (it only appears in development builds). Every account's password is `password` (override with `DEV_LOGIN_PASSWORD`). Dev sign-in is refused whenever `NODE_ENV=production`, and `npm run seed` refuses to run there.
 
@@ -142,6 +142,26 @@ These rows each have a story (Feature 18):
 | `THE-V01`, need **Brake pedal feels soft** | A maintenance need closed out by a service visit |
 
 Request mileage is estimated from the seed destinations' coordinates, so seeding makes no Google calls. Add `-- --google` to estimate it with Google Routes instead; that makes one billed call per request (31).
+
+### Demo data
+
+For a demo to people outside the team, seed the demo dataset instead (Feature 24). It replaces the same tables, has no test accounts, and keeps the fleet calm:
+
+```bash
+npm run seed -- --demo
+```
+
+Dates are offsets from the day you seed, and trips cluster around it, so seed on the morning of the demo (or the night before). Marking a trip returned or approving a request during a demo changes the data; seed again before the next one. Sign in with Google or, with `DEV_LOGIN=true`, the **Developer sign-in** form (password `password`):
+
+| Email | Role | Waiting for them |
+| ----- | ---- | ---------------- |
+| `isaiah.fisher@eagles.oc.edu` | Admin | Pending requests in every area, a driver sign-up to review, a license renewal coming up, and a pending issue report |
+| `j.walraven@eagles.oc.edu` | Area Admin — Athletics | Two basketball trips to approve, one waiting for a bus, and **Women's basketball at Cameron** (in 2 days) still on `ATH-V02`, which is in the shop; swap in `ATH-V01` |
+| `lana.n.cutter@eagles.oc.edu` | Maintenance | `ATH-V02`'s engine misfire (out of service, in progress), `FAC-T01`'s oil change coming due, and wiper blades for `STU-B01` |
+| `connor.giese@eagles.oc.edu` | Requester and approved driver | Last night's **Ice skating at the Devon Ice Rink** to mark returned, a Thunder game waiting for approval, and trips he drives |
+| `kathryn.murphy@eagles.oc.edu` | Requester | One request each returned, reserved, pending, and waiting for a vehicle, and a resolved issue report |
+
+It has 6 areas (Admissions, Athletics, Facilities, Music, Spiritual Life, Student Life), 21 people, 17 vehicles, 13 drivers, 20 places, and 26 trips from late October to mid-January: Lone Star Conference basketball road trips, Christmas concerts and caroling, airport runs around the breaks, and Oklahoma City outings. Only three vehicles show a problem (`ATH-V02` out of service, `FAC-T01` service due soon, `ATH-V03` retired), and only one upcoming trip has a vehicle warning.
 
 ## Branching
 

@@ -1135,6 +1135,38 @@ describe("Feature 24 — Demo Feedback", () => {
       expect(byTest("mark-returned").disabled).toBe(true);
       expect(byTest("your-trip").textContent).toContain("You can mark this trip returned once it starts");
     });
+
+    it("My Requests lists trips to return", async () => {
+      const ended = tripRequest({ id: 3, status: "reserved", startAt: day(-2), endAt: day(-1), vehicles: [van] });
+      const upcoming = tripRequest({ id: 4, status: "reserved", startAt: day(7), endAt: day(7), destinations: [okc], vehicles: [van] });
+      requestServices.getMyRequests.mockResolvedValue({ data: [ended, upcoming] });
+      requestServices.updateRequest.mockResolvedValue({ data: { ...ended, status: "returned" } });
+      await mountAppAt("/");
+
+      const card = await waitFor(() => {
+        expect(byTest("trips-to-return")).not.toBeNull();
+        return byTest("trips-to-return");
+      });
+      const rows = card.querySelectorAll('[data-test="return-row"]');
+      expect(rows).toHaveLength(1);
+      expect(rows[0].textContent).toContain("Trip to BOK Center");
+      expect(rows[0].textContent).toContain("Trip ended");
+      expect(card.textContent).not.toContain("Trip to Paycom Center");
+
+      rows[0].querySelector('[data-test="return-mark-returned"]').click();
+      await settle();
+      await click("Mark Returned");
+
+      expect(requestServices.updateRequest).toHaveBeenCalledWith(3, { status: "returned" });
+      await waitFor(() => expect(byTest("return-issue-prompt")).not.toBeNull());
+      expect(document.body.textContent).toContain("Trip marked returned.");
+      expect(byTest("return-row")).toBeNull();
+      expect(byTest("return-report-issue").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=3&vehicleId=5");
+
+      byTest("return-all-good").click();
+      await settle();
+      expect(byTest("trips-to-return")).toBeNull();
+    });
   });
 
   describe("US-24.6 — Only pick drivers who can drive the trip", () => {

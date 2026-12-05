@@ -1,6 +1,8 @@
 /**
  * Feature 11 — Maintenance Needs
  * Spec: features/feature-11-maintenance-needs.md
+ * Feature 24 — Demo Feedback (US-24.10 needs close only on purpose)
+ * Spec: features/feature-24-demo.md
  */
 import { formatDay } from "../src/models/vehicles.js";
 import { formatTripDates } from "../src/models/requests.js";
@@ -710,7 +712,11 @@ describe("Feature 11 — Maintenance Needs", () => {
       await clickNamed("+ New Service Log");
       expect((await field("VAutocomplete", "User")).props("modelValue")).toBe(john.id);
       expect((await textField("Serviced At")).props("modelValue")).toBe(todayString());
-      expect(document.body.querySelector('[data-test="complete-need"]')).not.toBeNull();
+      // Feature 24 (US-24.10): the box starts unchecked; closing the need is a choice.
+      const completeBox = document.body.querySelector('[data-test="complete-need"] input');
+      expect(completeBox.checked).toBe(false);
+      completeBox.click();
+      await settle();
       await (await field("VAutocomplete", "Service Types")).setValue([1]);
       await (await textField("Mileage")).setValue("12050");
       await clickNamed("Create");
@@ -1332,5 +1338,26 @@ describe("Maintenance need — service logs", () => {
     await mountAppAt("/maintenance-needs/1");
 
     await waitFor(() => expect(document.body.querySelector('[data-test="need-service-logs-empty"]')?.textContent).toContain("No service logged for this need yet."));
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.10 — Needs close only on purpose", () => {
+    it("Logging service leaves the need open", async () => {
+      signIn(maintenanceRoles, { userId: john.id, firstName: "John", lastName: "Doe" });
+      serviceTypeServices.getServiceTypes.mockResolvedValue({ data: [{ id: 1, name: "Brakes" }] });
+      serviceLogServices.createServiceLog.mockResolvedValue({ status: 201, data: { id: 5 } });
+      await mountAppAt("/maintenance-needs/1");
+
+      await clickNamed("+ New Service Log");
+      await (await field("VAutocomplete", "Service Types")).setValue([1]);
+      await (await textField("Mileage")).setValue("12050");
+      expect(document.body.querySelector('[data-test="complete-need"] input').checked).toBe(false);
+      await clickNamed("Create");
+
+      await waitFor(() => expect(serviceLogServices.createServiceLog).toHaveBeenCalled());
+      await waitFor(() => expect(document.body.textContent).toContain("Service log created."));
+      expect(maintenanceNeedServices.updateMaintenanceNeed).not.toHaveBeenCalled();
+    });
   });
 });
