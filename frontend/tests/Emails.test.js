@@ -222,7 +222,7 @@ describe("Feature 16 — Emails", () => {
       document.querySelector("[data-test='reservation-email-save']").click();
       await settle();
 
-      expect(emailServices.updateReservationEmail).toHaveBeenCalledWith("3", expect.objectContaining({ parking_space: "Lot C, space 12" }));
+      expect(emailServices.updateReservationEmail).toHaveBeenCalledWith(3, expect.objectContaining({ parking_space: "Lot C, space 12" }));
     });
   });
 
@@ -271,7 +271,7 @@ describe("Feature 16 — Emails", () => {
       emailServices.getEmails.mockResolvedValueOnce({ data: [] }).mockResolvedValue({ data: [custom] });
       await mountAppAt("/requests/12");
       const field = await waitFor(() => {
-        const match = wrapper.find("[data-test='email-body']");
+        const match = wrapper.find("[data-test='email-body'] textarea");
         expect(match.exists()).toBe(true);
         return match;
       });
@@ -280,7 +280,7 @@ describe("Feature 16 — Emails", () => {
       document.querySelector("[data-test='send-email']").click();
       await settle();
 
-      expect(emailServices.sendEmail).toHaveBeenCalledWith("12", { body: "We will be late." });
+      expect(emailServices.sendEmail).toHaveBeenCalledWith(12, { body: "We will be late." });
       await waitFor(() => {
         expect(document.body.textContent).toContain("We will be late.");
       });
