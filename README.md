@@ -158,7 +158,7 @@ Dates are offsets from the day you seed, and trips cluster around it, so seed on
 | `isaiah.fisher@eagles.oc.edu` | Admin | Pending requests in every area, a driver sign-up to review, a license renewal coming up, and a pending issue report |
 | `j.walraven@eagles.oc.edu` | Area Admin — Athletics | Two basketball trips to approve, one waiting for a bus, and **Women's basketball at Cameron** (in 2 days) still on `ATH-V02`, which is in the shop; swap in `ATH-V01` |
 | `lana.n.cutter@eagles.oc.edu` | Maintenance | `ATH-V02`'s engine misfire (out of service, in progress), `FAC-T01`'s oil change coming due, and wiper blades for `STU-B01` |
-| `connor.giese@eagles.oc.edu` | Requester and approved driver | Last night's **Ice skating at the Devon Ice Rink** to mark returned, a Thunder game waiting for approval, and trips he drives |
+| `connor.giese@eagles.oc.edu` | Requester and approved driver | Last night's **Ice skating at the Devon Ice Rink** to mark returned, a Thunder game waiting for approval, and trips Connor drives |
 | `kathryn.murphy@eagles.oc.edu` | Requester | One request each returned, reserved, pending, and waiting for a vehicle, and a resolved issue report |
 
 It has 6 areas (Admissions, Athletics, Facilities, Music, Spiritual Life, Student Life), 21 people, 17 vehicles, 13 drivers, 20 places, and 26 trips from late October to mid-January: Lone Star Conference basketball road trips, Christmas concerts and caroling, airport runs around the breaks, and Oklahoma City outings. Only three vehicles show a problem (`ATH-V02` out of service, `FAC-T01` service due soon, `ATH-V03` retired), and only one upcoming trip has a vehicle warning.

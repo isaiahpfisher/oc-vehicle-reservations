@@ -387,7 +387,7 @@ No new endpoints.
 
 - Given the demo seed has run
 - Then Isaiah is an admin, J is an area admin for Athletics, Lana is a maintenance user, and Connor and Kathryn are requesters
-- And Connor is an approved driver linked to his account
+- And Connor is an approved driver linked to Connor's account
 
 #### Scenario: Demo seed has work waiting for each role
 

@@ -57,7 +57,7 @@ describe("Feature 24 — Demo Feedback demo seed", () => {
       expect(await rolesOf(DEMO_ACCOUNTS.requesterDriver)).toEqual([]);
       expect(await rolesOf(DEMO_ACCOUNTS.requester)).toEqual([]);
 
-      // Connor is an approved driver linked to his account; both requesters start new requests in their usual area.
+      // Connor is an approved driver linked to Connor's account; both requesters start new requests in their usual area.
       const connor = await findUser(DEMO_ACCOUNTS.requesterDriver);
       const connorDriver = await db.driver.findOne({ where: { userId: connor.id } });
       expect(connorDriver).toMatchObject({ status: "approved", email: DEMO_ACCOUNTS.requesterDriver });
@@ -79,7 +79,7 @@ describe("Feature 24 — Demo Feedback demo seed", () => {
       expect(athletics.filter(({ status }) => status === "pending").length).toBeGreaterThan(0);
       expect(athletics.filter(({ status }) => status === "awaiting_vehicle").length).toBeGreaterThan(0);
 
-      // Lana: open needs, some hers.
+      // Lana: open needs, some assigned to Lana.
       const lana = await findUser(DEMO_ACCOUNTS.maintenance);
       const openNeeds = await db.maintenanceNeed.findAll({ where: { status: ["Open", "In Progress"] } });
       expect(openNeeds.length).toBeGreaterThan(1);
