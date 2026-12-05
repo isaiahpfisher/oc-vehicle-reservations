@@ -1,6 +1,9 @@
 /**
  * Feature 8 — Vehicle Request Management
  * Spec: features/feature-8-vehicle-requests.md
+ *
+ * Feature 24 — Demo Feedback (US-24.4): the requester or a driver on the trip marks a started trip returned.
+ * Spec: features/feature-24-demo.md
  */
 import { jest } from "@jest/globals";
 import request from "supertest";
@@ -864,6 +867,133 @@ describe("Feature 22 — CDLs", () => {
       expect(response.status).toBe(200);
       expect(response.body.drivers.map(({ id, hasCDL }) => ({ id, hasCDL }))).toEqual([{ id: fx.dana.id, hasCDL: false }]);
       expect(response.body.vehicles.map(({ id }) => id)).toEqual([fx.bus1.id]);
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.4 — Mark my trip returned", () => {
+    const HOUR = 60 * 60 * 1000;
+    const hoursFromNow = (hours) => new Date(Date.now() + hours * HOUR);
+
+    /** A trip saved directly, with Dana driving and van 1 assigned, so the test controls its start and status. */
+    const trip = async (userId, { startAt, status = "reserved", allDay = false } = {}) => {
+      const saved = await db.vehicleRequest.create({
+        areaId: fx.athletics.id,
+        userId,
+        purpose: "Away game",
+        startAt,
+        endAt: new Date(startAt.getTime() + 48 * HOUR),
+        allDay,
+        numberOfPeople: 5,
+        status,
+        approvedAt: status === "pending" ? null : new Date(),
+      });
+      await db.vehicleRequestDriver.create({ vehicleRequestId: saved.id, driverId: fx.dana.id });
+      if (status === "reserved") {
+        await db.vehicleRequestVehicle.create({ vehicleRequestId: saved.id, vehicleId: fx.van1.id });
+      }
+      return saved;
+    };
+
+    /** Sign in a user linked to Dana, the trip's driver. */
+    const signInDana = async () => {
+      const dana = await signIn("dana.driver@example.com");
+      await fx.dana.update({ userId: dana.userId });
+      return dana;
+    };
+
+    const markReturned = (headers, id) => update(headers, id, { status: "returned" });
+
+    it("Requester marks a started trip returned", async () => {
+      const requester = await signIn();
+      const yesterday = await trip(requester.userId, { startAt: hoursFromNow(-24) });
+
+      const response = await markReturned(requester.headers, yesterday.id);
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe("returned");
+      expect(response.body.isDriver).toBe(false);
+      expect((await yesterday.reload()).status).toBe("returned");
+
+      // An all-day trip counts as started on its start date (the server's local day; stored as UTC midnight).
+      const now = new Date();
+      const localToday = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+      const today = new Date(`${localToday}T00:00:00.000Z`);
+      const allDay = await trip(requester.userId, { startAt: today, allDay: true });
+      const allDayResponse = await markReturned(requester.headers, allDay.id);
+      expect(allDayResponse.status).toBe(200);
+      expect(allDayResponse.body.status).toBe("returned");
+    });
+
+    it("Driver-user marks a started trip returned", async () => {
+      const requester = await signIn();
+      const dana = await signInDana();
+      const started = await trip(requester.userId, { startAt: hoursFromNow(-1) });
+
+      // The driver can open the trip, its notes, and is told they drive it; their user id isn't sent back.
+      const read = await request(app).get(`/api/requests/${started.id}`).set(dana.headers);
+      expect(read.status).toBe(200);
+      expect(read.body.isDriver).toBe(true);
+      expect(read.body.drivers[0]).not.toHaveProperty("userId");
+      expect((await request(app).get(`/api/requests/${started.id}/notes`).set(dana.headers)).status).toBe(200);
+
+      const response = await markReturned(dana.headers, started.id);
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe("returned");
+      expect((await started.reload()).status).toBe("returned");
+
+      // Someone who neither made nor drives the trip still can't see it.
+      const stranger = await signIn("stranger@example.com");
+      const other = await trip(requester.userId, { startAt: hoursFromNow(-1) });
+      expect((await markReturned(stranger.headers, other.id)).status).toBe(404);
+      expect((await other.reload()).status).toBe("reserved");
+    });
+
+    it("Can't mark returned before the trip starts", async () => {
+      const requester = await signIn();
+      const dana = await signInDana();
+      const tomorrow = await trip(requester.userId, { startAt: hoursFromNow(24) });
+
+      for (const headers of [requester.headers, dana.headers]) {
+        const response = await markReturned(headers, tomorrow.id);
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message: "You can mark the trip returned once it starts." });
+      }
+      expect((await tomorrow.reload()).status).toBe("reserved");
+    });
+
+    it("Can't mark a non-reserved trip returned", async () => {
+      const requester = await signIn();
+      for (const status of ["pending", "awaiting_vehicle", "cancelled", "denied"]) {
+        const started = await trip(requester.userId, { startAt: hoursFromNow(-24), status });
+
+        const response = await markReturned(requester.headers, started.id);
+
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message: "Only a reserved trip can be marked returned." });
+        expect((await started.reload()).status).toBe(status);
+      }
+    });
+
+    it("Driver-user can't change other statuses or edit", async () => {
+      const requester = await signIn();
+      const dana = await signInDana();
+      const started = await trip(requester.userId, { startAt: hoursFromNow(-1) });
+
+      const cancel = await update(dana.headers, started.id, { status: "cancelled" });
+      expect(cancel.status).toBe(403);
+      expect(cancel.body).toEqual({ message: "Only admins can change a request's status." });
+
+      const edit = await update(dana.headers, started.id, { purpose: "Changed" });
+      expect(edit.status).toBe(403);
+      expect(edit.body).toEqual({ message: "Only the requester can edit this request." });
+
+      const assign = await update(dana.headers, started.id, { vehicles: [fx.van2.id] });
+      expect(assign.status).toBe(403);
+
+      expect(await started.reload()).toMatchObject({ status: "reserved", purpose: "Away game" });
     });
   });
 });

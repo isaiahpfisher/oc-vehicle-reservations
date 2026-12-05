@@ -22,6 +22,7 @@ const buildAuthResponse = (user, token) => ({
   email: user.email,
   firstName: user.firstName,
   lastName: user.lastName,
+  defaultAreaId: user.defaultAreaId ?? null,
   roles: toRolesResponse(user.roles),
   token,
 });

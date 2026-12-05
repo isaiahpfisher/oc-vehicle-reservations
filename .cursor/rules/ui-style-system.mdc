@@ -25,17 +25,25 @@ Hex values live **only** in `plugins/vuetify.js`. Views and components use Vueti
 | `primary`             | `#801328` | Signature Deep Maroon — CTAs, headings, key accents     |
 | `primary-container`   | `#FFDAD9` | Soft maroon tint surfaces (chips, selected backgrounds) |
 | `on-primary`          | `#FFFFFF` | Text/icons on primary                                   |
-| `secondary`           | `#775656` | Supporting actions, muted chrome                        |
+| `secondary`           | `#3E495D` | Supporting actions, muted chrome (slate)                |
 | `secondary-container` | `#FFDAD9` | Soft secondary tint surfaces                            |
 | `on-secondary`        | `#FFFFFF` | Text/icons on secondary                                 |
 | `surface`             | `#F9F9FF` | Cards, panels, elevated surfaces                        |
 | `surface-variant`     | `#E7E0E1` | Subtle fills, dividers adjacent                         |
 | `background`          | `#FFFFFF` | App page background                                     |
-| `outline`             | `#857373` | Borders, hairlines, inactive strokes                    |
-| `staff`               | `#8A5300` | Staff-only notes: accents, icons, their post button     |
+| `outline`             | `#3F4756` | Borders, hairlines, inactive strokes; Cancelled status  |
+| `staff`               | `#6A3F00` | Staff-only notes: accents, icons, their post button     |
 | `staff-container`     | `#FFF4DE` | Staff-only notes: the channel's background              |
 
+| `error`               | `#8A1C14` | Errors, destructive actions                             |
+| `success`             | `#0C5323` | Success states                                          |
+| `warning`             | `#852707` | Warnings                                                |
+| `info`                | `#074788` | Info text and buttons                                   |
+| `<color>-accent`      | `secondary #775656`, `outline #857373`, `error #B3261E`, `success #2E7D32`, `warning #E65100`, `info #1565C0` | Tint, icon, and edge of tonal chips and alerts in that color |
+
 Map these into Vuetify’s `theme.themes.light.colors` (and Material-style aliases such as `on-primary` where supported).
+
+**Contrast (Feature 24):** every color used for text reaches WCAG AAA (7:1) on white, on `surface`, and on its own 12% tonal tint; white text reaches 7:1 on every filled color; `outline` reaches 3:1. Secondary text uses `text-medium-emphasis` (opacity set to `0.75` in the theme's `variables` so it reaches 7:1); don't set lower text opacities by hand. Tonal chips and alerts in a status color use near-black text on the brighter `<color>-accent` tint, with the accent for the icon and a 4px start edge (global CSS in `App.vue` → "Status accents"); just set `color` as usual. Don't use Vuetify's built-in palette colors (`grey`, `orange`, …) for text. `frontend/tests/Contrast.test.js` checks the theme, so a new or changed color must pass it.
 
 ## Typography
 
@@ -98,7 +106,7 @@ Build every routed view from the shared shells in `frontend/src/components/layou
 | --- | --- | --- |
 | `PageShell` | The outer frame of **every** view | `title`, `subtitle`, `breadcrumbs` (required on nested pages); `#actions` for header CTAs (e.g. **+ New Vehicle**); `loading` / `error` for whole-page loads (`#loading` slot for a custom skeleton); `maxWidth` for narrow single-column pages (aligned left; add `centered` for even space on both sides) |
 | `SectionCard` | Any titled card of content or settings | `title`, `subtitle`; `#append` for a header CTA; default slot = body; `#actions` = footer buttons under a divider (secondary/cancel first, primary last) |
-| `DetailHeader` | The identity card at the top of a detail page | `title` (rendered as the page `h2`), `subtitle`, `meta`, `initials` or `icon`; `#append` for status/role chips |
+| `DetailHeader` | The identity card at the top of a detail page | `title` (rendered as the page `h2`), `subtitle`, `meta`, `initials` or `icon`; `#append` for status/role chips; `#footer` for the record's next step, one row under a divider (text left, buttons right, rarely used actions in a ⋮ `MoreActionsMenu`), e.g. a request's review |
 | `DetailLayout` | Detail page body | `#header` (a `DetailHeader`), `#aside` (narrow column: what the record is / its settings, as `SectionCard`s), default slot (wide column: tabs and tables of related activity) |
 | `FormSection` | One group of fields on a form page (e.g. `DriverForm.vue`, `DestinationForm.vue`) | `title`, `subtitle` on the left; default slot = the fields on the right, vertically centered beside them (use `hide-details="auto"` on fields so empty message space doesn't throw off the centering). Stacks on small screens; consecutive sections get a divider. Put **Cancel** / **Save** after the last section. |
 
@@ -163,6 +171,8 @@ Reference implementations: `views/users/ListUsers.vue` (list) and `views/users/U
 - On phones (below `sm`) tables stack each row as label / value pairs: `VDataTable` defaults to `mobileBreakpoint: "sm"` in `plugins/vuetify.js`. A table with a purpose-built phone row (issue reports) passes `:mobile` itself.
 - A table row is at most two lines tall: chip columns follow the 2-chips-then-`+N` rule below, and longer text clamps at two lines with the full value in `title`.
 - View and period switches (`v-btn-toggle`) use class **`oc-spaced-toggle`** (in `App.vue`): an 8px gap between buttons, each with its own border and corners, not one joined bar.
+- List filter toggles (**Filters**, **Needs my action**, **Out of service**, …) are `color="primary"` buttons, 40px high: `outlined` when off, `flat` when on (or, for **Filters**, while its panel is open or a filter is set), with an `inline` count badge (`primary` when off, `surface` when on). Don't color them by status (Feature 24): at AAA the status colors read as muddy.
+- The request list keeps search, **Status**, and its toggles on one row from tablets up; when it's too narrow for the labels, the toggles show only their icon and count, with the label in a tooltip (`RequestsBrowser.vue`).
 - Long text cells don't wrap: truncate (`d-block text-truncate` with a `max-width`) and put the full value in `title`.
 - Chip columns show at most **2** chips, then a `+N` chip whose tooltip and `aria-label` list the rest — so one row can't squeeze the other columns.
 

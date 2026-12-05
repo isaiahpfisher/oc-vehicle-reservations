@@ -16,6 +16,7 @@ import DetailLayout from "../components/layout/DetailLayout.vue";
 import DetailHeader from "../components/layout/DetailHeader.vue";
 import SectionCard from "../components/layout/SectionCard.vue";
 import RequestStatusChip from "../components/requests/RequestStatusChip.vue";
+import MoreActionsMenu from "../components/common/MoreActionsMenu.vue";
 import TripDetailsFields from "../components/requests/TripDetailsFields.vue";
 import DestinationStops from "../components/requests/DestinationStops.vue";
 import DriversField from "../components/requests/DriversField.vue";
@@ -130,10 +131,11 @@ const isCreate = computed(() => props.requestId == null);
  * UI/UX backlog #31: ask before leaving with unsaved changes — anything typed into a new request, or a card on an
  * existing one that hasn't been saved.
  */
-const blankCreate = JSON.stringify({ trip: blankTrip(), stops: [], drivers: [] });
+// Feature 24 (US-24.2): the blank form starts in the user's default area, so that alone isn't an unsaved change.
+const blankCreate = ref(JSON.stringify({ trip: blankTrip(), stops: [], drivers: [] }));
 const unsaved = computed(() =>
   isCreate.value
-    ? JSON.stringify({ trip: trip.value, stops: stops.value, drivers: driverIds.value }) !== blankCreate
+    ? JSON.stringify({ trip: trip.value, stops: stops.value, drivers: driverIds.value }) !== blankCreate.value
     : // Only sections that loaded count: a failed load leaves nothing to lose.
       !!request.value && !loadError.value && ["trip", "stops", "drivers"].some((section) => saved[section] !== "" && dirty[section]),
 );
@@ -246,30 +248,37 @@ const applyRequest = (data, sections = ["trip", "stops", "drivers"]) => {
   });
 };
 
+/** Feature 24 (US-24.2): the signed-in user's default area, if it's still one of the areas. */
+const defaultAreaId = () => {
+  const id = user.value?.defaultAreaId ?? null;
+  return areas.value.some((area) => area.id === id) ? id : null;
+};
+
 const load = async () => {
   loading.value = true;
   loadError.value = "";
 
   try {
-    const [areaRes, driverRes, destinationRes, requestRes] = await Promise.all([
+    const [areaRes, destinationRes, requestRes] = await Promise.all([
       areaServices.getAreas(),
-      driverServices.getSelectableDrivers(),
       destinationServices.getSelectableDestinations(),
       isCreate.value ? null : requestServices.getRequest(props.requestId),
     ]);
     areas.value = areaRes.data;
-    drivers.value = driverRes.data;
     savedDestinations.value = destinationRes.data;
 
     if (requestRes) {
       applyRequest(requestRes.data);
     } else {
       request.value = null;
-      trip.value = blankTrip();
+      trip.value = { ...blankTrip(), areaId: defaultAreaId() };
+      blankCreate.value = JSON.stringify({ trip: trip.value, stops: [], drivers: [] });
       stops.value = [];
       driverIds.value = [];
       stopsChecked.value = false;
     }
+
+    drivers.value = (await driverServices.getSelectableDrivers(trip.value.endDate || null)).data;
   } catch (err) {
     loadError.value = Utils.errorMessage(err, "Failed to load request.");
   } finally {
@@ -278,6 +287,25 @@ const load = async () => {
 };
 
 watch(() => props.requestId, load, { immediate: true });
+
+/**
+ * Feature 24 (US-24.6): only drivers whose license lasts through the trip's last day are offered, so the list follows
+ * the end date. A newer request wins if the date changes again before an older one answers.
+ */
+let driversRequest = 0;
+watch(
+  () => trip.value.endDate,
+  async (endDate, previous) => {
+    if (loading.value || endDate === previous) return;
+    const mine = ++driversRequest;
+    try {
+      const { data } = await driverServices.getSelectableDrivers(endDate || null);
+      if (mine === driversRequest) drivers.value = data;
+    } catch {
+      // Keep the list we have; saving still checks every driver.
+    }
+  },
+);
 
 const stopsValid = () => {
   stopsChecked.value = true;
@@ -407,6 +435,38 @@ const cancelRequest = async () => {
   }
 };
 
+/**
+ * Feature 24 (US-24.4): the requester or a driver on the trip marks it returned once it has started. Managers use the
+ * Review card instead.
+ */
+const showYourTrip = computed(
+  () => !!request.value && !canManage.value && (isOwner.value || request.value.isDriver) && request.value.status === "reserved",
+);
+const tripStarted = computed(() => !!request.value && tripBounds(request.value)[0] <= new Date());
+const tripStartDay = computed(() =>
+  request.value ? tripBounds(request.value)[0].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "",
+);
+/** After marking it returned, ask whether anything was wrong with a vehicle. */
+const issuePrompt = ref(false);
+
+const markReturned = async () => {
+  let updated = null;
+  const returned = await confirm({
+    title: "Mark returned",
+    message: `Mark "${tripTitle(request.value)}" returned?`,
+    confirmText: "Mark Returned",
+    onConfirm: async () => {
+      updated = (await requestServices.updateRequest(request.value.id, { status: "returned" })).data;
+    },
+  });
+
+  if (returned) {
+    applyRequest(updated, []);
+    notify("Trip marked returned.");
+    issuePrompt.value = canReportIssues.value && request.value.vehicles.length > 0;
+  }
+};
+
 const saveVehicles = async (vehicleIds) => {
   const { data } = await requestServices.updateRequest(request.value.id, { vehicles: vehicleIds });
   applyRequest(data, []);
@@ -486,7 +546,129 @@ const saveVehicles = async (vehicleIds) => {
             <template #append>
               <RequestStatusChip :status="request.status" size="default" />
             </template>
+            <!--
+              Feature 24: the next step sits on the header, one row: what to do on the left, its buttons on the right.
+              After a return, the issue prompt (US-24.4); for admins and area admins, the review (US-24.1); for the
+              requester or a driver, Mark returned (US-24.4).
+            -->
+            <template v-if="issuePrompt || canManage || showYourTrip" #footer>
+              <div v-if="issuePrompt" class="next-step" data-test="issue-prompt">
+                <v-icon icon="mdi-alert-circle-outline" color="primary" />
+                <div class="next-step__text">
+                  <span class="font-weight-bold">Anything wrong with a vehicle?</span>
+                  Report it so it gets fixed before the next trip.
+                </div>
+                <div class="next-step__actions">
+                  <v-btn color="secondary" variant="text" class="oc-cta" data-test="prompt-all-good" @click="issuePrompt = false">
+                    No, all good
+                  </v-btn>
+                  <v-btn
+                    v-for="vehicle in request.vehicles"
+                    :key="vehicle.id"
+                    color="primary"
+                    variant="elevated"
+                    class="oc-cta"
+                    prepend-icon="mdi-alert-circle-outline"
+                    :to="reportIssueFor(vehicle)"
+                    data-test="prompt-report-issue"
+                  >
+                    Report an issue{{ request.vehicles.length > 1 ? ` with ${vehicleLabel(vehicle)}` : "" }}
+                  </v-btn>
+                </div>
+              </div>
+
+              <div v-else-if="canManage" data-test="review">
+                <v-alert v-if="actionError" type="error" density="compact" class="mb-3">{{ actionError }}</v-alert>
+                <div class="next-step">
+                  <v-icon :icon="statusMeta(request.status).icon" color="primary" />
+                  <div class="next-step__text">{{ reviewStep }}</div>
+                  <div class="next-step__actions">
+                    <template v-if="request.status === 'pending'">
+                      <v-btn color="error" variant="outlined" class="oc-cta" :disabled="statusSaving" @click="setStatus('denied')">
+                        Deny
+                      </v-btn>
+                      <v-btn
+                        color="primary"
+                        variant="elevated"
+                        class="oc-cta"
+                        :loading="statusSaving"
+                        data-test="approve"
+                        @click="setStatus('awaiting_vehicle')"
+                      >
+                        Approve
+                      </v-btn>
+                    </template>
+                    <v-btn
+                      v-else-if="request.status === 'awaiting_vehicle'"
+                      color="primary"
+                      variant="elevated"
+                      class="oc-cta"
+                      prepend-icon="mdi-van-passenger"
+                      @click="assignOpen = true"
+                    >
+                      Assign vehicles
+                    </v-btn>
+                    <v-btn
+                      v-else-if="request.status === 'reserved'"
+                      color="primary"
+                      variant="outlined"
+                      class="oc-cta"
+                      prepend-icon="mdi-keyboard-return"
+                      :loading="statusSaving"
+                      @click="setStatus('returned')"
+                    >
+                      Mark returned
+                    </v-btn>
+                    <!-- UI/UX backlog #11: jumping straight to any status skips the workflow, so it's tucked away and confirmed. -->
+                    <MoreActionsMenu>
+                      <v-list-item prepend-icon="mdi-swap-horizontal" title="Override status" data-test="override-status" @click="overrideOpen = true" />
+                    </MoreActionsMenu>
+                  </div>
+                </div>
+                <div v-if="overrideOpen" class="override-status d-flex align-start ga-2 mt-3">
+                  <div class="flex-grow-1">
+                    <v-select
+                      :model-value="request.status"
+                      :items="STATUS_OPTIONS"
+                      label="Status"
+                      density="compact"
+                      hide-details
+                      :loading="statusSaving"
+                      data-test="status"
+                      @update:model-value="overrideStatus"
+                    />
+                    <div class="text-body-small text-medium-emphasis mt-1">Skips the usual steps. Use it to fix a mistake.</div>
+                  </div>
+                  <v-btn color="secondary" variant="text" class="oc-cta" @click="overrideOpen = false">Cancel</v-btn>
+                </div>
+              </div>
+
+              <div v-else class="next-step" data-test="your-trip">
+                <v-icon icon="mdi-keyboard-return" color="primary" />
+                <div class="next-step__text">
+                  {{
+                    tripStarted
+                      ? "Mark the trip returned once the vehicle is back."
+                      : `You can mark this trip returned once it starts on ${tripStartDay}.`
+                  }}
+                </div>
+                <div class="next-step__actions">
+                  <v-btn
+                    color="primary"
+                    variant="elevated"
+                    class="oc-cta"
+                    prepend-icon="mdi-keyboard-return"
+                    :disabled="!tripStarted"
+                    data-test="mark-returned"
+                    @click="markReturned"
+                  >
+                    Mark returned
+                  </v-btn>
+                </div>
+              </div>
+            </template>
           </DetailHeader>
+
         </template>
 
         <template #aside>
@@ -515,73 +697,6 @@ const saveVehicles = async (vehicleIds) => {
               </template>
             </SectionCard>
           </v-form>
-
-          <SectionCard v-if="canManage" title="Review" :subtitle="reviewStep" data-test="review">
-            <v-alert v-if="actionError" type="error" density="compact" class="mb-4">{{ actionError }}</v-alert>
-            <div v-if="request.status === 'pending'" class="d-flex ga-2 mb-4">
-              <v-btn
-                color="primary"
-                variant="elevated"
-                class="oc-cta flex-1-1"
-                :loading="statusSaving"
-                data-test="approve"
-                @click="setStatus('awaiting_vehicle')"
-              >
-                Approve
-              </v-btn>
-              <v-btn color="error" variant="outlined" class="oc-cta flex-1-1" :disabled="statusSaving" @click="setStatus('denied')">
-                Deny
-              </v-btn>
-            </div>
-            <v-btn
-              v-else-if="request.status === 'awaiting_vehicle'"
-              color="primary"
-              variant="elevated"
-              class="oc-cta mb-4"
-              prepend-icon="mdi-van-passenger"
-              block
-              @click="assignOpen = true"
-            >
-              Assign vehicles
-            </v-btn>
-            <v-btn
-              v-else-if="request.status === 'reserved'"
-              color="primary"
-              variant="outlined"
-              class="oc-cta mb-4"
-              prepend-icon="mdi-keyboard-return"
-              :loading="statusSaving"
-              block
-              @click="setStatus('returned')"
-            >
-              Mark returned
-            </v-btn>
-            <!-- UI/UX backlog #11: jumping straight to any status skips the workflow, so it's tucked away and confirmed. -->
-            <v-btn
-              v-if="!overrideOpen"
-              variant="text"
-              color="secondary"
-              size="small"
-              class="oc-cta px-0"
-              data-test="override-status"
-              @click="overrideOpen = true"
-            >
-              Override status
-            </v-btn>
-            <template v-else>
-              <v-select
-                :model-value="request.status"
-                :items="STATUS_OPTIONS"
-                label="Status"
-                density="compact"
-                hide-details
-                :loading="statusSaving"
-                data-test="status"
-                @update:model-value="overrideStatus"
-              />
-              <div class="text-body-small text-medium-emphasis mt-2">Skips the usual steps. Use it to fix a mistake.</div>
-            </template>
-          </SectionCard>
 
           <SectionCard v-if="canCancel" title="Cancel request" subtitle="An admin will stop working on it. This can't be undone.">
             <v-alert v-if="actionError" type="error" density="compact" class="mb-4">{{ actionError }}</v-alert>
@@ -768,6 +883,32 @@ const saveVehicles = async (vehicleIds) => {
 </template>
 
 <style scoped>
+/* Feature 24: the next step on the request header, one row that wraps on narrow screens (buttons stay together). */
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.next-step__text {
+  flex: 1 1 240px;
+  font-size: 0.875rem;
+}
+
+.next-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* The override picker stays a select's width on the full-width header. */
+.override-status {
+  max-width: 400px;
+}
+
 .approval-note {
   font-size: 0.875rem;
   color: rgb(var(--v-theme-warning));

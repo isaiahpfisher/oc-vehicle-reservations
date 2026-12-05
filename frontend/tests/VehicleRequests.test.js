@@ -494,9 +494,12 @@ describe("Feature 8 — Vehicle Request Management", () => {
       // A key names every status's event color, matching the colors the events use.
       const key = [...document.body.querySelectorAll('[aria-label="Status key"] li')];
       expect(key.map((item) => item.textContent.trim())).toEqual(Object.values(STATUSES).map(({ label }) => label));
-      Object.values(STATUSES).forEach(({ color }, index) =>
-        expect(key[index].querySelector("span").classList).toContain(`bg-${color}`),
+      // Feature 24: the key shows each status's calendar stripe color; events use the matching tint.
+      Object.values(STATUSES).forEach(({ calendarColor }, index) =>
+        expect(key[index].querySelector("span").classList).toContain(`bg-${calendarColor}-edge`),
       );
+      const event = document.body.querySelector(".v-calendar .calendar-event");
+      expect(event.parentElement.classList).toContain(`bg-${STATUSES.pending.calendarColor}`);
     });
 
     // UI/UX backlog #50: the view you pick is remembered next time.
@@ -746,7 +749,14 @@ describe("Feature 8 — Vehicle Request Management", () => {
 
       await waitFor(() => expect(byTest("review")).not.toBeNull());
       expect(byTest("status")).toBeNull();
-      await click("Override status");
+      // Feature 24 (US-24.1): "Override status" moved into the review row's ⋮ menu.
+      byTest("more-actions").click();
+      await settle();
+      (await waitFor(() => {
+        expect(byTest("override-status")).not.toBeNull();
+        return byTest("override-status");
+      })).click();
+      await settle();
       field("Status", "VSelect").vm.$emit("update:modelValue", "returned");
       await settle();
 
@@ -1029,6 +1039,126 @@ describe("Feature 22 — CDLs", () => {
 
       await waitFor(() => expect(document.body.querySelectorAll('[data-test="vehicle-option"]')).toHaveLength(1));
       expect(document.body.querySelector('[data-test="vehicle-option"]').getAttribute("data-vehicle")).toBe("VAN-2");
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  const areaAdmin = {
+    ...requester,
+    userId: 8,
+    firstName: "Avery",
+    lastName: "Area",
+    roles: [{ id: 2, role: "area_admin", areaId: athletics.id, area: athletics }],
+  };
+  const follows = (first, second) => !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const cardTitled = (title) =>
+    [...document.body.querySelectorAll(".v-card")].find((card) => card.querySelector(".v-card-title")?.textContent.trim() === title);
+
+  describe("US-24.1 — See the next review step first", () => {
+    it("Review sits above the trip details", async () => {
+      requestServices.getRequest.mockResolvedValue({ data: tripRequest() });
+      await mountAppAt("/requests/1", areaAdmin);
+
+      const review = await waitFor(() => {
+        expect(byTest("review")).not.toBeNull();
+        return byTest("review");
+      });
+      const header = document.body.querySelector(".detail-header");
+      const tripDetails = cardTitled("Trip details");
+      expect(follows(header, review)).toBe(true);
+      expect(follows(review, tripDetails)).toBe(true);
+      expect(follows(byTest("approve"), tripDetails)).toBe(true);
+      expect(follows(named("Deny"), tripDetails)).toBe(true);
+    });
+  });
+
+  describe("US-24.2 — Start a request in my usual area", () => {
+    it("New request starts in the default area", async () => {
+      await mountAppAt("/requests/new", { ...requester, defaultAreaId: athletics.id });
+
+      await waitFor(() => expect(field("Area", "VSelect").props("modelValue")).toBe(athletics.id));
+      expect(field("Area", "VSelect").props("items").map((area) => area.id ?? area.value)).toEqual([athletics.id, music.id]);
+
+      // Leaving the untouched form doesn't ask to discard it.
+      await router.push("/");
+      await settle();
+      expect(document.body.textContent).not.toContain("Discard changes?");
+      await waitFor(() => expect(router.currentRoute.value.path).toBe("/"));
+
+      // Another area can still be picked.
+      wrapper.unmount();
+      await mountAppAt("/requests/new", { ...requester, defaultAreaId: athletics.id });
+      await waitFor(() => expect(field("Area", "VSelect").props("modelValue")).toBe(athletics.id));
+      field("Area", "VSelect").vm.$emit("update:modelValue", music.id);
+      await settle();
+      expect(field("Area", "VSelect").props("modelValue")).toBe(music.id);
+    });
+  });
+
+  describe("US-24.4 — Mark my trip returned", () => {
+    it("Mark returned, then report an issue", async () => {
+      const started = tripRequest({ status: "reserved", startAt: day(-1), endAt: day(-1), vehicles: [van] });
+      requestServices.getRequest.mockResolvedValue({ data: started });
+      requestServices.updateRequest.mockResolvedValue({ data: { ...started, status: "returned" } });
+      await mountAppAt("/requests/1");
+
+      const button = await waitFor(() => {
+        expect(byTest("mark-returned")).not.toBeNull();
+        return byTest("mark-returned");
+      });
+      expect(button.disabled).toBe(false);
+      expect(byTest("issue-prompt")).toBeNull();
+
+      button.click();
+      await settle();
+      await click("Mark Returned");
+
+      expect(requestServices.updateRequest).toHaveBeenCalledWith(1, { status: "returned" });
+      await waitFor(() => expect(byTest("issue-prompt")).not.toBeNull());
+      expect(document.body.textContent).toContain("Trip marked returned.");
+      expect(byTest("your-trip")).toBeNull();
+      expect(byTest("prompt-report-issue").getAttribute("href")).toBe("/issue-reports/new?vehicleRequestId=1&vehicleId=5");
+
+      byTest("prompt-all-good").click();
+      await settle();
+      expect(byTest("issue-prompt")).toBeNull();
+    });
+
+    it("Mark returned waits until the trip starts", async () => {
+      requestServices.getRequest.mockResolvedValue({
+        data: tripRequest({ status: "reserved", startAt: day(1), endAt: day(1), vehicles: [van] }),
+      });
+      await mountAppAt("/requests/1");
+
+      await waitFor(() => expect(byTest("mark-returned")).not.toBeNull());
+      expect(byTest("mark-returned").disabled).toBe(true);
+      expect(byTest("your-trip").textContent).toContain("You can mark this trip returned once it starts");
+    });
+  });
+
+  describe("US-24.6 — Only pick drivers who can drive the trip", () => {
+    it("Driver picker hides drivers whose license ends mid-trip", async () => {
+      // Sam's license expires Dec 10, 2030.
+      driverServices.getSelectableDrivers.mockImplementation(async (through) => ({
+        data: through && through > "2030-12-10" ? [dana] : [dana, sam],
+      }));
+      await mountAppAt("/requests/new");
+      await waitFor(() => expect(field("Start date")).toBeDefined());
+      const listed = () => field("Drivers", "VAutocomplete").props("items").map((driver) => driver.id ?? driver.value);
+
+      await field("Start date").setValue("2030-12-05");
+      await field("End date").setValue("2030-12-12");
+      await settle();
+
+      expect(driverServices.getSelectableDrivers).toHaveBeenLastCalledWith("2030-12-12");
+      await waitFor(() => expect(listed()).toEqual([dana.id]));
+
+      await field("End date").setValue("2030-12-08");
+      await settle();
+
+      expect(driverServices.getSelectableDrivers).toHaveBeenLastCalledWith("2030-12-08");
+      await waitFor(() => expect(listed()).toEqual([dana.id, sam.id]));
     });
   });
 });

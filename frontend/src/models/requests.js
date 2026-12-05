@@ -1,10 +1,14 @@
+/**
+ * `color` is for chips and text; `calendarColor` (Feature 24) is the calendar event's tint, with a `-edge` stripe
+ * (plugins/vuetify.js). The dark status colors look too alike as calendar blocks.
+ */
 export const STATUSES = {
-  pending: { label: "Pending", color: "warning", icon: "mdi-clock-outline" },
-  awaiting_vehicle: { label: "Awaiting vehicle", color: "primary", icon: "mdi-car-clock" },
-  reserved: { label: "Reserved", color: "success", icon: "mdi-check-circle-outline" },
-  returned: { label: "Returned", color: "secondary", icon: "mdi-keyboard-return" },
-  cancelled: { label: "Cancelled", color: "outline", icon: "mdi-cancel" },
-  denied: { label: "Denied", color: "error", icon: "mdi-close-circle-outline" },
+  pending: { label: "Pending", color: "warning", calendarColor: "cal-pending", icon: "mdi-clock-outline" },
+  awaiting_vehicle: { label: "Awaiting vehicle", color: "primary", calendarColor: "cal-awaiting", icon: "mdi-car-clock" },
+  reserved: { label: "Reserved", color: "success", calendarColor: "cal-reserved", icon: "mdi-check-circle-outline" },
+  returned: { label: "Returned", color: "secondary", calendarColor: "cal-returned", icon: "mdi-keyboard-return" },
+  cancelled: { label: "Cancelled", color: "outline", calendarColor: "cal-cancelled", icon: "mdi-cancel" },
+  denied: { label: "Denied", color: "error", calendarColor: "cal-denied", icon: "mdi-close-circle-outline" },
 };
 
 export const STATUS_OPTIONS = Object.entries(STATUSES).map(([value, { label }]) => ({ value, title: label }));
@@ -21,7 +25,7 @@ export const CAMPUS_NAME = "Oklahoma Christian University";
 export const MAX_STOPS = 10;
 
 export const statusMeta = (status) =>
-  STATUSES[status] ?? { label: status, color: "secondary", icon: "mdi-help-circle-outline" };
+  STATUSES[status] ?? { label: status, color: "secondary", calendarColor: "cal-returned", icon: "mdi-help-circle-outline" };
 
 export const personName = (person) => (person ? `${person.firstName} ${person.lastName}` : "");
 
@@ -127,7 +131,7 @@ export const calendarEvent = (request) => {
     start: request.allDay ? request.startAt : start,
     end: request.allDay ? request.endAt : end,
     timed: !request.allDay,
-    color: statusMeta(request.status).color,
+    color: statusMeta(request.status).calendarColor,
     request,
   };
 };

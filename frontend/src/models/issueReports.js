@@ -43,7 +43,8 @@ export const ISSUE_TYPE_DETAILS = {
 export const ISSUE_STATUS_DETAILS = {
   pending: { icon: "mdi-progress-clock", color: "warning", meaning: "Waiting for staff to take care of it." },
   resolved: { icon: "mdi-check-circle-outline", color: "success", meaning: "Taken care of." },
-  cancelled: { icon: "mdi-close-circle-outline", color: "grey", meaning: "Closed without a fix." },
+  // Feature 24 (FR-003): Vuetify's built-in grey is too light for text; `outline` is the theme's Cancelled color.
+  cancelled: { icon: "mdi-close-circle-outline", color: "outline", meaning: "Closed without a fix." },
   moved_to_maintenance: { icon: "mdi-tools", color: "info", meaning: "Closed: the work is tracked as a maintenance need." },
 };
 

@@ -78,6 +78,10 @@ db.role.belongsTo(db.area, {
   as: "area",
 });
 
+// Feature 24 (FR-001): the area a user's new requests start in. Deleting the area clears it.
+db.area.hasMany(db.user, { foreignKey: "defaultAreaId", as: "defaultAreaUsers", onDelete: "SET NULL" });
+db.user.belongsTo(db.area, { foreignKey: "defaultAreaId", as: "defaultArea", onDelete: "SET NULL" });
+
 db.area.hasMany(db.vehicle, {
   foreignKey: "areaId",
   as: "vehicles",

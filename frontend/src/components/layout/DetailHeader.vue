@@ -2,6 +2,7 @@
 /**
  * Identity card at the top of a detail page (ui-style-system.mdc → Page Shells).
  * Avatar (initials or icon), h2 title, subtitle, small meta line, and `#append` for status chips.
+ * `#footer` (Feature 24): an optional row under a divider for the record's next step, e.g. a request's review actions.
  */
 defineProps({
   title: { type: String, required: true },
@@ -33,5 +34,18 @@ defineProps({
         <slot name="append" />
       </div>
     </v-card-text>
+
+    <template v-if="$slots.footer">
+      <v-divider />
+      <div class="detail-header__footer px-6 py-3">
+        <slot name="footer" />
+      </div>
+    </template>
   </v-card>
 </template>
+
+<style scoped>
+.detail-header__footer {
+  background: rgba(var(--v-theme-primary), 0.04);
+}
+</style>

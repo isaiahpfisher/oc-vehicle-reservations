@@ -1,6 +1,6 @@
 <script setup>
 import NoteCount from "../common/NoteCount.vue";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import EmptyIllustration from "../common/EmptyIllustration.vue";
 import { PAGE_SIZES } from "../../utils/lists.js";
 import ListState from "../common/ListState.vue";
@@ -41,6 +41,25 @@ const props = defineProps({
   startArea: { type: [Number, String], default: null },
   startStatuses: { type: Array, default: () => [] },
 });
+
+/**
+ * Feature 24: search, status, and the filter buttons stay on one row. When the row is too narrow for the buttons'
+ * labels (admins have three), the buttons show only their icon and count, with the label in a tooltip. Phones still
+ * wrap the buttons onto their own line.
+ */
+const toolbar = ref(null);
+const compact = ref(false);
+const FULL_ROW_WIDTH = 960;
+let resizeObserver;
+onMounted(() => {
+  if (!props.admin || !toolbar.value) return;
+  resizeObserver = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    compact.value = width > 0 && width < FULL_ROW_WIDTH;
+  });
+  resizeObserver.observe(toolbar.value);
+});
+onBeforeUnmount(() => resizeObserver?.disconnect());
 
 const emit = defineEmits(["open"]);
 
@@ -167,7 +186,7 @@ const moveCalendar = (direction) => {
 
 <template>
   <div>
-    <div class="d-flex flex-wrap align-center ga-3 mb-4">
+    <div ref="toolbar" class="browser-toolbar d-flex align-center ga-3 mb-4">
       <v-text-field
         v-model="search"
         prepend-inner-icon="mdi-magnify"
@@ -197,52 +216,70 @@ const moveCalendar = (direction) => {
       </v-select>
       <!-- The buttons wrap as one group, so none is left alone on a line (search takes the slack). -->
       <div class="browser-actions d-flex align-center ga-2">
-        <v-btn
-          :variant="showFilters || activeFilterCount ? 'tonal' : 'outlined'"
-          :color="activeFilterCount ? 'primary' : 'secondary'"
-          prepend-icon="mdi-tune-variant"
-          height="40"
-          class="oc-cta"
-          :aria-expanded="showFilters"
-          data-test="toggle-filters"
-          @click="showFilters = !showFilters"
-        >
-          Filters
-          <v-badge v-if="activeFilterCount" :content="activeFilterCount" color="primary" inline />
-        </v-btn>
-        <v-btn
-          v-if="admin"
-          :variant="needsAction ? 'flat' : 'outlined'"
-          color="primary"
-          :prepend-icon="needsAction ? 'mdi-check' : 'mdi-bell-outline'"
-          height="40"
-          class="oc-cta"
-          :aria-pressed="needsAction"
-          data-test="needs-action"
-          @click="needsAction = !needsAction"
-        >
-          Needs my action
-          <v-badge
-            v-if="needsActionCount"
-            :content="needsActionCount"
-            :color="needsAction ? 'surface' : 'primary'"
-            inline
-          />
-        </v-btn>
-        <v-btn
-          v-if="admin"
-          :variant="problemsOnly ? 'flat' : 'outlined'"
-          color="warning"
-          :prepend-icon="problemsOnly ? 'mdi-check' : 'mdi-car-wrench'"
-          height="40"
-          class="oc-cta"
-          :aria-pressed="problemsOnly"
-          data-test="vehicle-problems-filter"
-          @click="problemsOnly = !problemsOnly"
-        >
-          Vehicle problems
-          <v-badge v-if="problemsCount" :content="problemsCount" :color="problemsOnly ? 'surface' : 'warning'" inline />
-        </v-btn>
+        <!-- Feature 24: the three toggles share one look, primary outlined when off and filled when on. -->
+        <v-tooltip text="Filters" location="bottom" :disabled="!compact">
+          <template #activator="{ props: tip }">
+            <v-btn
+              v-bind="tip"
+              :variant="showFilters || activeFilterCount ? 'flat' : 'outlined'"
+              color="primary"
+              prepend-icon="mdi-tune-variant"
+              height="40"
+              class="oc-cta"
+              :class="{ 'browser-compact': compact }"
+              :aria-expanded="showFilters"
+              data-test="toggle-filters"
+              @click="showFilters = !showFilters"
+            >
+              <span class="browser-label">Filters</span>
+              <!-- Any active filter fills the button, so the count is always on primary. -->
+              <v-badge v-if="activeFilterCount" :content="activeFilterCount" color="surface" inline />
+            </v-btn>
+          </template>
+        </v-tooltip>
+        <v-tooltip v-if="admin" text="Needs my action" location="bottom" :disabled="!compact">
+          <template #activator="{ props: tip }">
+            <v-btn
+              v-bind="tip"
+              :variant="needsAction ? 'flat' : 'outlined'"
+              color="primary"
+              :prepend-icon="needsAction ? 'mdi-check' : 'mdi-bell-outline'"
+              height="40"
+              class="oc-cta"
+              :class="{ 'browser-compact': compact }"
+              :aria-pressed="needsAction"
+              data-test="needs-action"
+              @click="needsAction = !needsAction"
+            >
+              <span class="browser-label">Needs my action</span>
+              <v-badge
+                v-if="needsActionCount"
+                :content="needsActionCount"
+                :color="needsAction ? 'surface' : 'primary'"
+                inline
+              />
+            </v-btn>
+          </template>
+        </v-tooltip>
+        <v-tooltip v-if="admin" text="Vehicle problems" location="bottom" :disabled="!compact">
+          <template #activator="{ props: tip }">
+            <v-btn
+              v-bind="tip"
+              :variant="problemsOnly ? 'flat' : 'outlined'"
+              color="primary"
+              :prepend-icon="problemsOnly ? 'mdi-check' : 'mdi-car-wrench'"
+              height="40"
+              class="oc-cta"
+              :class="{ 'browser-compact': compact }"
+              :aria-pressed="problemsOnly"
+              data-test="vehicle-problems-filter"
+              @click="problemsOnly = !problemsOnly"
+            >
+              <span class="browser-label">Vehicle problems</span>
+              <v-badge v-if="problemsCount" :content="problemsCount" :color="problemsOnly ? 'surface' : 'primary'" inline />
+            </v-btn>
+          </template>
+        </v-tooltip>
       </div>
     </div>
 
@@ -426,7 +463,7 @@ const moveCalendar = (direction) => {
         </div>
         <ul class="calendar-legend d-flex flex-wrap ga-4 px-4 pb-3 text-body-small" aria-label="Status key">
           <li v-for="(meta, status) in STATUSES" :key="status" class="d-flex align-center ga-2">
-            <span class="calendar-legend-swatch" :class="`bg-${meta.color}`" />
+            <span class="calendar-legend-swatch" :class="`bg-${meta.calendarColor}-edge`" />
             {{ meta.label }}
           </li>
           <li v-if="problemsOnCalendar" class="d-flex align-center ga-1" data-test="calendar-problem-key">
@@ -454,8 +491,10 @@ const moveCalendar = (direction) => {
         >
           <!-- Like the table's flag: a small mark before the trip's name when one of its vehicles has a problem. -->
           <template #event="{ event, eventSummary }">
+            <!-- Feature 24: a stripe in the status's stronger color, so the light tints are easy to tell apart. -->
             <div
               class="pl-1 calendar-event"
+              :style="{ borderInlineStart: `3px solid rgb(var(--v-theme-${event.color}-edge))` }"
               :title="hasVehicleProblems(event.request) ? `Vehicle problems. ${problemSummary(event.request)}` : undefined"
             >
               <v-icon
@@ -477,29 +516,58 @@ const moveCalendar = (direction) => {
 </template>
 
 <style scoped>
+/* Feature 24: one row from tablets up; search gives up room first, then the buttons drop their labels. */
+.browser-toolbar {
+  flex-wrap: nowrap;
+}
+
 .browser-search {
   flex: 1 1 240px;
+  min-width: 160px;
 }
 
 .browser-actions {
   flex: 0 0 auto;
 }
 
+.browser-status {
+  flex: 0 1 200px;
+  min-width: 140px;
+}
+
+/* Icon and count only; the label stays for screen readers and shows in the tooltip. */
+.browser-compact {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.browser-compact :deep(.v-btn__prepend) {
+  margin-inline: 0;
+}
+
+.browser-compact .browser-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* On phones the buttons take their own full line and share it evenly. */
 @media (max-width: 599px) {
+  .browser-toolbar {
+    flex-wrap: wrap;
+  }
+
   .browser-actions {
     flex: 1 1 100%;
     flex-wrap: wrap;
   }
 
-  .browser-actions > .v-btn {
+  .browser-actions .v-btn {
     flex: 1 1 auto;
   }
-}
-
-.browser-status {
-  flex: 0 1 200px;
-  min-width: 160px;
 }
 
 .browser-card {

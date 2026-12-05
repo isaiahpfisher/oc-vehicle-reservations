@@ -21,6 +21,18 @@ const todayString = () => {
   return `${now.getFullYear()}-${month}-${day}`;
 };
 
+/** True for a real `yyyy-mm-dd` calendar date. */
+const isCalendarDay = (text) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) {
+    return false;
+  }
+
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+};
+
 /** `:driverId` as an integer, or `null` after sending a 400. */
 const driverIdParam = (req, res) => {
   const driverId = requiredInt(req.params.driverId);
@@ -83,14 +95,7 @@ const readExpirationDate = (value) => {
     return { message: "Missing license expiration date." };
   }
 
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (!match) {
-    return { message: DATE_FORMAT };
-  }
-
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(year, month - 1, day);
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+  if (!isCalendarDay(text)) {
     return { message: DATE_FORMAT };
   }
 
@@ -219,13 +224,21 @@ exports.findAll = async (_req, res) => {
   }
 };
 
-exports.findSelectable = async (_req, res) => {
+exports.findSelectable = async (req, res) => {
   try {
+    // Feature 24 (FR-004): `through` is the trip's last day; a license must last until then. Never earlier than today.
+    const through = req.query.through;
+    if (through !== undefined && !isCalendarDay(String(through))) {
+      return res.status(400).send({ message: "Invalid date." });
+    }
+    const today = todayString();
+    const lastDay = through && through > today ? through : today;
+
     const drivers = await db.driver.findAll({
       attributes: ["id", "firstName", "lastName", "hasCDL"],
       where: {
         status: "approved",
-        licenseExpirationDate: { [Op.gte]: todayString() },
+        licenseExpirationDate: { [Op.gte]: lastDay },
       },
       order: [
         ["lastName", "ASC"],

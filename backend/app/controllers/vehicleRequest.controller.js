@@ -6,13 +6,14 @@ import {
   driverProblemsFor,
   findBookings,
   loadConditions,
+  localDay,
   tripProblems,
   unavailableMessage,
   vehicleProblemsFor,
 } from "../helpers/vehicleStatus.js";
 import { requestInclude, toRequestResponse } from "../helpers/vehicleRequests.js";
 import { REQUEST_STATUSES } from "../models/vehicleRequest.model.js";
-import { canManageRequest, canViewRequest, managedRequestsWhere } from "../authorization/vehicleRequestScope.js";
+import { canManageRequest, canViewRequest, isTripDriver, managedRequestsWhere } from "../authorization/vehicleRequestScope.js";
 import { noteCountsFor } from "../helpers/noteCounts.js";
 import { existingDestinationAt, sameAddress } from "../helpers/destinations.js";
 
@@ -43,6 +44,10 @@ const notFound = (res, requestId) => res.status(404).send({ message: `Vehicle re
 
 const dateOnly = (value) => new Date(value).toISOString().slice(0, 10);
 
+/** Feature 24: a timed trip has started at its start time; an all-day trip on its start date (server's local day). */
+const tripStarted = ({ startAt, allDay }, now = new Date()) =>
+  allDay ? dateOnly(startAt) <= localDay(now) : new Date(startAt) <= now;
+
 const isBlank = (value) => value === undefined || value === null || (typeof value === "string" && !value.trim());
 
 /** All-day dates are stored as UTC midnight so the calendar day never shifts. */
@@ -64,7 +69,8 @@ const loadRequest = (id) => db.vehicleRequest.findByPk(id, { include: requestInc
 
 /** Feature 18, US-18.9: managers also see problems with the request's vehicles and drivers; requesters don't. */
 const respond = async (request, user) => {
-  const response = toRequestResponse(request);
+  // Feature 24: tells the page whether the caller drives this trip, so a driver gets the Mark returned card.
+  const response = { ...toRequestResponse(request), isDriver: isTripDriver(user, request) };
   if (!canManageRequest(user, request)) {
     return response;
   }
@@ -414,16 +420,34 @@ exports.update = async (req, res) => {
     const statusChanging = Object.hasOwn(body, "status") && body.status !== request.status;
 
     if (!canManageRequest(req.user, request)) {
+      const isRequester = request.userId === req.user.id;
+      // Feature 24 (FR-002): the requester or a driver on the trip may mark it returned; everything else stays an admin's.
+      const returning = statusChanging && body.status === "returned";
+
       if (assigning) {
         return res.status(403).send({ message: "Only admins can assign vehicles." });
       }
 
-      if (statusChanging && !(body.status === "cancelled" && OPEN_STATUSES.includes(request.status))) {
+      if (editing && !isRequester) {
+        return res.status(403).send({ message: "Only the requester can edit this request." });
+      }
+
+      const cancelling = isRequester && body.status === "cancelled" && OPEN_STATUSES.includes(request.status);
+      if (statusChanging && !returning && !cancelling) {
         return res.status(403).send({ message: "Only admins can change a request's status." });
       }
 
       if (editing && request.status !== "pending") {
         return res.status(403).send({ message: "This request can no longer be edited." });
+      }
+
+      if (returning) {
+        if (request.status !== "reserved") {
+          return res.status(400).send({ message: "Only a reserved trip can be marked returned." });
+        }
+        if (!tripStarted(request)) {
+          return res.status(400).send({ message: "You can mark the trip returned once it starts." });
+        }
       }
     }
 

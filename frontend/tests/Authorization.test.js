@@ -142,8 +142,8 @@ describe("Feature 3 — User Role Management UI", () => {
       await pageLoad(storedUser([]));
       await openApp("/");
       // Feature 8 (US-8.2) made home the My Requests page; Feature 10 adds Issue Reports for every signed-in user.
-      // Feature 20 (US-20.1) adds Driver sign-up for every signed-in user.
-      expect(navLabels()).toEqual(["My Requests", "Driver sign-up", "Issue Reports"]);
+      // Feature 20 (US-20.1) added Driver sign-up for every signed-in user; Feature 24 (US-24.8) moved it to the profile.
+      expect(navLabels()).toEqual(["My Requests", "Issue Reports"]);
 
       wrapper.unmount();
       await pageLoad(storedUser([admin]));

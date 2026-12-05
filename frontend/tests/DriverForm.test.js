@@ -1,6 +1,8 @@
 /**
  * Feature 7 — Driver create and edit page
  * Spec: features/feature-7-drivers.md
+ * Feature 24 — Demo Feedback (US-24.9 add a driver from a user's page)
+ * Spec: features/feature-24-demo.md
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
@@ -380,6 +382,30 @@ describe("Feature 22 — CDLs", () => {
 
       expect(driverServices.updateDriver).toHaveBeenCalledWith("1", expect.objectContaining({ hasCDL: true }));
       await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.9 — Add a driver from a user's page", () => {
+    it("Add driver pre-fills the user", async () => {
+      await mountAppAt(`/drivers/new?userId=${freeUser.id}`);
+
+      await waitFor(async () => expect((await userField()).props("modelValue")).toBe(freeUser.id));
+      expect((await textField("Email")).props("modelValue")).toBe(freeUser.email);
+      expect(driverServices.getAvailableUsers).toHaveBeenCalled();
+
+      // The pre-fill alone isn't an unsaved change.
+      await router.push({ name: "drivers" });
+      await settle();
+      expect(document.body.textContent).not.toContain("Discard changes?");
+      await waitFor(() => expect(router.currentRoute.value.name).toBe("drivers"));
+
+      // A user who can't be linked (unknown, or already a driver) leaves the field empty.
+      wrapper.unmount();
+      await mountAppAt(`/drivers/new?userId=${linkedUser.id}`);
+      expect((await userField()).props("modelValue")).toBeNull();
+      expect((await textField("Email")).props("modelValue")).toBe("");
     });
   });
 });

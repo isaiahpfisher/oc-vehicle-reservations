@@ -50,6 +50,7 @@ describe("Feature 3 — User Role Management API", () => {
       expect(response.body).toEqual({
         userId: maintenance.body.userId,
         email: "maintenance@oc.edu",
+        defaultAreaId: null, // Feature 24 (US-24.2): the login payload carries the default area.
         firstName: "Jane",
         lastName: "Doe",
         roles: [{ id: expect.any(Number), role: "maintenance", areaId: null, area: null }],

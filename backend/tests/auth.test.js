@@ -46,6 +46,8 @@ describe("Feature 1 — User Authentication and Session Management API", () => {
         email: "jane@eagles.oc.edu",
         firstName: "Jane",
         lastName: "Doe",
+        // Feature 24 (US-24.2): the login payload carries the user's default area.
+        defaultAreaId: null,
         roles: [],
         token: expect.any(String),
       });
@@ -65,6 +67,9 @@ describe("Feature 1 — User Authentication and Session Management API", () => {
   describe("US-1.2 — Sign in", () => {
     it("Returning User Signs in", async () => {
       const first = await loginWithGoogle();
+      // Feature 24 (US-24.2): a default area set since the last sign-in comes back with the next one.
+      const area = await db.area.create({ name: "Athletics" });
+      await db.user.update({ defaultAreaId: area.id }, { where: { id: first.body.userId } });
       const response = await loginWithGoogle({ given_name: "Janet", family_name: "Smith" });
 
       expect(response.status).toBe(200);
@@ -73,6 +78,7 @@ describe("Feature 1 — User Authentication and Session Management API", () => {
         email: "jane@eagles.oc.edu",
         firstName: "Janet",
         lastName: "Smith",
+        defaultAreaId: area.id,
         roles: [],
         token: first.body.token,
       });

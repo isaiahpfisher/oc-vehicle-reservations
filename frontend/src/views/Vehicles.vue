@@ -189,9 +189,10 @@ onMounted(() => {
         class="vehicle-status-filter"
         data-test="filter-status"
       />
+      <!-- Feature 24: the same primary toggle as the request list's Filters; filled while open or filtering. -->
       <v-btn
-        :variant="showFilters || detailFilterCount ? 'tonal' : 'outlined'"
-        :color="detailFilterCount ? 'primary' : 'secondary'"
+        :variant="showFilters || detailFilterCount ? 'flat' : 'outlined'"
+        color="primary"
         prepend-icon="mdi-tune-variant"
         height="40"
         class="oc-cta"
@@ -200,7 +201,7 @@ onMounted(() => {
         @click="showFilters = !showFilters"
       >
         Filters
-        <v-badge v-if="detailFilterCount" :content="detailFilterCount" color="primary" inline />
+        <v-badge v-if="detailFilterCount" :content="detailFilterCount" color="surface" inline />
       </v-btn>
       <v-btn
         :variant="attentionOnly ? 'flat' : 'outlined'"

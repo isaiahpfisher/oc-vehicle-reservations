@@ -1,6 +1,9 @@
 /**
  * Feature 20 — Driver Sign-up
  * Spec: features/feature-20-driver-sign-up.md
+ *
+ * Feature 24 — Demo Feedback (US-24.8): sign-up now takes an email and accepts a phone number however it's typed.
+ * Spec: features/feature-24-demo.md
  */
 import request from "supertest";
 import app from "../server.js";
@@ -15,6 +18,8 @@ const nextPhoneNumber = () => `405-425-${String(1234 + phoneCount++).padStart(4,
 const validBody = (overrides = {}) => ({
   firstName: "John",
   lastName: "Doe",
+  // Feature 24 (US-24.8): an email is required.
+  email: "john.doe@oc.edu",
   phoneNumber: nextPhoneNumber(),
   licenseState: "OK",
   licenseExpirationDate: "2027-09-01",
@@ -47,6 +52,7 @@ describe("Feature 20 — Driver Sign-up", () => {
         userId: user.userId,
         firstName: "John",
         lastName: "Doe",
+        email: "john.doe@oc.edu",
         phoneNumber: "405-425-1234",
         licenseState: "OK",
         licenseExpirationDate: "2027-09-01",
@@ -62,6 +68,7 @@ describe("Feature 20 — Driver Sign-up", () => {
       const aliased = await signUp(bearer(snake.body.token), {
         first_name: " Ann ",
         last_name: " Bee ",
+        email: "ann.bee@oc.edu",
         phone_number: " 405-425-1235 ",
         license_state: "TX",
         license_expiration_date: "2028-01-02",
@@ -87,6 +94,7 @@ describe("Feature 20 — Driver Sign-up", () => {
       const missing = [
         ["firstName", "Missing first name."],
         ["lastName", "Missing last name."],
+        ["email", "Missing email."],
         ["phoneNumber", "Missing phone number."],
         ["licenseState", "Missing license state."],
         ["licenseExpirationDate", "Missing license expiration date."],
@@ -122,7 +130,8 @@ describe("Feature 20 — Driver Sign-up", () => {
     it("Invalid phone number is rejected", async () => {
       const { body: user } = await registerUser();
 
-      const response = await signUp(bearer(user.token), validBody({ phoneNumber: "4054251234" }));
+      // Feature 24 (US-24.8): 10 digits typed any way are accepted now, so only a number without 10 digits fails.
+      const response = await signUp(bearer(user.token), validBody({ phoneNumber: "425-1234" }));
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ message: "Phone number must be in format 'xxx-xxx-xxxx'." });
@@ -200,6 +209,7 @@ describe("Feature 20 — Driver Sign-up", () => {
         userId: user.userId,
         firstName: "John",
         lastName: "Doe",
+        email: "john.doe@oc.edu",
         phoneNumber: "405-425-1234",
         licenseState: "OK",
         licenseExpirationDate: "2027-09-01",
@@ -235,6 +245,7 @@ describe("Feature 20 — Driver Sign-up", () => {
         userId: other.userId,
         firstName: "Ann",
         lastName: "Other",
+        email: "ann.other@oc.edu",
         phoneNumber: "405-425-2222",
         licenseState: "TX",
         licenseExpirationDate: "2028-01-01",
@@ -267,6 +278,7 @@ describe("Feature 20 — Driver Sign-up", () => {
       await db.driver.create({
         firstName: "Ada",
         lastName: "Approved",
+        email: "ada@oc.edu",
         phoneNumber: nextPhoneNumber(),
         licenseState: "OK",
         licenseExpirationDate: "2999-01-01",
@@ -278,6 +290,41 @@ describe("Feature 20 — Driver Sign-up", () => {
       expect(response.status).toBe(200);
       expect(response.body.map((driver) => driver.id)).not.toContain(signedUp.body.id);
       expect(response.body.map((driver) => driver.lastName)).toContain("Approved");
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.8 — Sign up to drive from my profile", () => {
+    it("API requires a valid email", async () => {
+      const { body: user } = await registerUser();
+      const headers = bearer(user.token);
+      const cases = [
+        [undefined, "Missing email."],
+        ["  ", "Missing email."],
+        ["not-an-email", "Email must be a valid email address."],
+        ["a@b", "Email must be a valid email address."],
+        [`${"a".repeat(250)}@oc.edu`, "Email too long."],
+      ];
+
+      for (const [email, message] of cases) {
+        const response = await signUp(headers, validBody({ email }));
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message });
+      }
+      expect(await db.driver.count()).toBe(0);
+
+      const created = await signUp(headers, validBody({ email: " Me@OC.edu ", phoneNumber: "+1 (405) 425-1234" }));
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({ email: "me@oc.edu", phoneNumber: "405-425-1234" });
+
+      const badUpdate = await updateMine(headers, { email: "nope" });
+      expect(badUpdate.status).toBe(400);
+      expect(badUpdate.body).toEqual({ message: "Email must be a valid email address." });
+
+      const updated = await updateMine(headers, { email: "New@OC.edu ", phoneNumber: "405.425.7777" });
+      expect(updated.status).toBe(200);
+      expect(updated.body).toMatchObject({ email: "new@oc.edu", phoneNumber: "405-425-7777" });
     });
   });
 });

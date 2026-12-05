@@ -4,7 +4,7 @@ import { canViewRequest } from "./vehicleRequestScope.js";
 
 /**
  * Feature 14: who may read a note's parent follows that parent's own feature.
- * - Vehicle request (Feature 8): the requester, or an admin / area admin of its area.
+ * - Vehicle request (Feature 8): the requester, a driver on the trip (Feature 24), or an admin / area admin of its area.
  * - Issue report (Feature 10): the author, or an admin / area admin of the vehicle's area.
  * - Maintenance need (Feature 11): admins and maintenance users, or an area admin of the vehicle's area.
  */
@@ -15,7 +15,17 @@ export const NOTE_PARENTS = {
     param: "requestId",
     invalidMessage: "Invalid request id.",
     notFoundMessage: (id) => `Vehicle request with id=${id} not found.`,
-    load: (id) => db.vehicleRequest.findByPk(id),
+    // Feature 24: the trip's drivers may read it too, so load who they are.
+    load: (id) =>
+      db.vehicleRequest.findByPk(id, {
+        include: [
+          {
+            model: db.vehicleRequestDriver,
+            as: "requestDrivers",
+            include: [{ model: db.driver, as: "driver", attributes: ["id", "userId"] }],
+          },
+        ],
+      }),
     canRead: canViewRequest,
   },
   issueReportId: {

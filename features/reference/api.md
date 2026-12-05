@@ -6,7 +6,7 @@
 
 | Method | Endpoint | Auth | Success |
 | ------ | -------- | ---- | ------- |
-| `POST` | `/api/login` | No | `200` with `email`, `firstName`, `lastName`, `userId`, `roles`, and session `token`. Body is `{ "googleCredentials": "<google id token>" }`. |
+| `POST` | `/api/login` | No | `200` with `email`, `firstName`, `lastName`, `userId`, `roles`, `defaultAreaId` (Feature 24), and session `token`. Body is `{ "googleCredentials": "<google id token>" }`. |
 | `POST` | `/api/logout` | Bearer | `200`. Deletes the session row for that token. |
 | `POST` | `/api/dev-login` | No (development only) | Same `200` payload as `/api/login`. Body `{ "email", "password" }` for an existing user; the password is `DEV_LOGIN_PASSWORD` (default `password`). `404` unless `DEV_LOGIN=true` and `NODE_ENV` is not `production`; wrong password or unknown email → `401` `{ "message": "Bad Credentials." }`. |
 
@@ -35,19 +35,21 @@ Exported from `backend/app/authorization/authorization.js`. Admins pass every ro
 
 ## Users
 
-User payload: `{ id, firstName, lastName, email, createdAt, roles: [{ id, role, areaId, area: { id, name } | null }] }`.
+User payload: `{ id, firstName, lastName, email, createdAt, defaultAreaId, roles: [{ id, role, areaId, area: { id, name } | null }] }`. `defaultAreaId` is the area new requests start in, or `null` (Feature 24).
 
 | Method | Endpoint | Auth | Success |
 | ------ | -------- | ---- | ------- |
 | `GET` | `/api/users` | Admin | `200` array of users, sorted by last then first name. |
 | `GET` | `/api/users/:id` | Self or admin | `200` with that user, plus `driver`: `{ status, licenseState, licenseExpirationDate, phoneNumber }` for the linked driver, or `null`. Another user (non-admin) → `404`. |
-| `PUT` | `/api/users/:id` | Admin | `200` with the user. Body `{ "roles": [{ "role": "maintenance" }, { "role": "area_admin", "areaId": 2 }] }` replaces all roles in one transaction. Name and email in the body are ignored. |
+| `PUT` | `/api/users/:id` | Admin | `200` with the user. Body `{ "roles": [{ "role": "maintenance" }, { "role": "area_admin", "areaId": 2 }] }` replaces all roles; `{ "defaultAreaId": 2 }` (or `null` to clear) sets the default area (Feature 24). Either or both, in one transaction. Name and email in the body are ignored. |
 | `DELETE` | `/api/users/:id` | Admin | `204` with no body. Deletes the user's sessions and roles. A linked driver is kept with `userId` set to `null`. A user who wrote notes is `400` `{ "message": "User has notes and can't be deleted." }` (Feature 14). |
 
 | Condition | Status | Body |
 | --------- | ------ | ---- |
 | Non-numeric `:id` | `400` | `{ "message": "Invalid user id." }` |
 | Unknown `:id` | `404` | `{ "message": "User with id=<id> not found." }` |
+| Neither `roles` nor `defaultAreaId` in the body | `400` | `{ "message": "Nothing to update." }` |
+| `defaultAreaId` not `null` or an existing area's id | `400` | `{ "message": "Invalid default area." }` |
 | `roles` not an array | `400` | `{ "message": "Roles must be an array." }` |
 | Role not `admin` / `area_admin` / `maintenance` | `400` | `{ "message": "Invalid role." }` |
 | `area_admin` without a valid `areaId` | `400` | `{ "message": "Area admin role requires a valid area." }` |
@@ -199,7 +201,7 @@ Every route requires a Bearer token. Every route except `GET /api/drivers/select
 | Method | Endpoint | Auth | Success |
 | ------ | -------- | ---- | ------- |
 | `GET` | `/api/drivers` | Admin or area admin | `200` array of drivers, ordered by last name, then first name. |
-| `GET` | `/api/drivers/selectable` | Bearer | `200` array of `{ id, firstName, lastName, hasCDL }` for `approved` drivers whose license expires today or later, ordered the same way. |
+| `GET` | `/api/drivers/selectable` | Bearer | `200` array of `{ id, firstName, lastName, hasCDL }` for `approved` drivers whose license expires today or later, ordered the same way. `?through=yyyy-mm-dd` (the trip's last day, Feature 24) also leaves out licenses that expire before that day; a past date counts as today. Not a real date → `400` `{ "message": "Invalid date." }`. |
 | `GET` | `/api/drivers/available-users` | Admin or area admin | `200` array of `{ id, firstName, lastName, email }` for users with no driver, ordered by last name, then first name. `?driverId=` also includes that driver's linked user. |
 | `GET` | `/api/drivers/:driverId` | Admin or area admin | `200` with one driver. |
 | `POST` | `/api/drivers` | Admin or area admin | `201` with the created driver. |
@@ -240,16 +242,17 @@ Any signed-in user. These routes do not require a role. `userId`, `status`, and 
 | `POST` | `/api/me/driver` | Bearer | `201` with the created driver. `status` is `pending` and `approvedAt` is null. |
 | `PUT` | `/api/me/driver` | Bearer | `200` with the updated driver. A field omitted from the body keeps its stored value. `status` and `approvedAt` stay as stored. |
 
-Body: `{ "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate" }`. The same keys are accepted with underscores (`first_name`, `last_name`, `phone_number`, `license_state`, `license_expiration_date`).
+Body: `{ "firstName", "lastName", "email", "phoneNumber", "licenseState", "licenseExpirationDate" }`. The same keys are accepted with underscores (`first_name`, `last_name`, `phone_number`, `license_state`, `license_expiration_date`). The email is stored lowercased. A 10-digit phone number in any common format (`(405) 425-1234`, `405.425.1234`, `+1 405 425 1234`) is stored as `xxx-xxx-xxxx` (Feature 24).
 
-Success body: `{ "id", "userId", "firstName", "lastName", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "approvedAt", "createdAt", "updatedAt" }`. `userId` is the signed-in user.
+Success body: `{ "id", "userId", "firstName", "lastName", "email", "phoneNumber", "licenseState", "licenseExpirationDate", "status", "approvedAt", "createdAt", "updatedAt" }`. `userId` is the signed-in user.
 
 | Condition | Status | Body |
 | --------- | ------ | ---- |
 | No Bearer token | `401` | `{ "message": "Unauthorized! No token provided." }` |
-| Missing or whitespace-only first name, last name, phone number, license state, or expiration date | `400` | `{ "message": "Missing first name." }` and the matching message for that field |
+| Missing or whitespace-only first name, last name, email, phone number, license state, or expiration date | `400` | `{ "message": "Missing first name." }` and the matching message for that field |
+| Email not a valid address, or longer than 255 characters | `400` | `{ "message": "Email must be a valid email address." }` or `{ "message": "Email too long." }` |
 | First or last name longer than 255 characters after trim | `400` | `{ "message": "First name too long." }` or `{ "message": "Last name too long." }` |
-| Phone number not in format `xxx-xxx-xxxx` | `400` | `{ "message": "Phone number must be in format 'xxx-xxx-xxxx'." }` |
+| Phone number not 10 digits (after formatting) | `400` | `{ "message": "Phone number must be in format 'xxx-xxx-xxxx'." }` |
 | Phone number used by another driver | `400` | `{ "message": "Phone number already taken." }` |
 | License state is not a state abbreviation | `400` | `{ "message": "Invalid license state." }` |
 | Expiration date is not a real `yyyy-mm-dd` date | `400` | `{ "message": "License expiration date must be in format 'yyyy-mm-dd'." }` |
@@ -517,7 +520,7 @@ Success body: `{ "id", "vehicleRequestId", "issueReportId", "maintenanceNeedId",
 | `GET` | `/api/me/requests` | Bearer | `200` array of the signed-in user's requests |
 | `GET` | `/api/requests` | `authenticateAreaAdmin` | `200` all requests (admin) or those in managed areas (area admin). Each includes `vehicleProblems` (Feature 18, below). |
 | `POST` | `/api/requests` | Bearer | `201` with the created request, owned by the signed-in user |
-| `GET` | `/api/requests/:requestId` | Bearer | `200` if the user owns it or manages its area. A manager also receives `vehicleProblems` and `driverProblems` (Feature 18); the requester does not. `POST` and `PUT` responses follow the same rule. |
+| `GET` | `/api/requests/:requestId` | Bearer | `200` if the user owns it, manages its area, or is linked to one of its drivers (Feature 24); `isDriver` is `true` for that last case. A manager also receives `vehicleProblems` and `driverProblems` (Feature 18); the requester does not. `POST` and `PUT` responses follow the same rule. |
 | `PUT` | `/api/requests/:requestId` | Bearer | `200` with the updated request. Omitted fields keep their stored values. |
 | `GET` | `/api/requests/:requestId/vehicle-options` | `authenticateAreaAdmin` | `200` array of `{ vehicle, conflictingRequestIds, status, problems, nextService }` for every vehicle in the request's area, retired ones included. `nextService` is `{ milesLeft, dueDate }`: the fewest miles left and earliest due date across service types (Feature 18) |
 
@@ -537,7 +540,10 @@ Responses include `area`, `user`, `approver`, and flattened `drivers`, ordered `
 | Driver not approved / license expired / expires before trip ends | `400` | `<Name> is not an approved driver.` / `<Name>'s license has expired.` / `<Name>'s license expires before the trip ends.` |
 | Vehicle outside the request's area | `400` | `Vehicles must belong to the request's area.` |
 | Newly added vehicle is retired, out of service, or booked for an overlapping trip (vehicles already on the request are kept) | `400` | `Vehicle <universityId> can't be assigned. Retired.` / `… Out of service: <need titles>.` / `… Booked for another trip at the same time.` |
-| Requester assigns vehicles, sets a status other than `cancelled`, or edits a non-pending request | `403` | |
+| Requester assigns vehicles, sets a status other than `cancelled` or `returned`, or edits a non-pending request | `403` | |
+| A driver on the trip (not the requester) edits it or sets a status other than `returned` | `403` | `Only the requester can edit this request.` / `Only admins can change a request's status.` |
+| Requester or driver sets `returned` on a trip that isn't `reserved` | `400` | `Only a reserved trip can be marked returned.` |
+| Requester or driver sets `returned` before the trip starts (all-day trips: before its first day) | `400` | `You can mark the trip returned once it starts.` |
 | Requester calls `GET /api/requests` or `vehicle-options` | `403` | `{ "message": "Area admin role required." }` |
 | Request not found or not visible to the user | `404` | `Vehicle request with id=… not found.` |
 

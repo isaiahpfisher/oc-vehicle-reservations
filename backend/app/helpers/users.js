@@ -49,5 +49,6 @@ export const toUserResponse = (user) => ({
   lastName: user.lastName,
   email: user.email,
   createdAt: user.createdAt,
+  defaultAreaId: user.defaultAreaId ?? null,
   roles: toRolesResponse(user.roles),
 });

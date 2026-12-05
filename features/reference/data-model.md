@@ -1,6 +1,6 @@
 # Data Model Reference
 
-**Status:** Feature 2 adds `areas`. Feature 3 adds `roles`; the starter-kit course tables and `users.role` are removed. Feature 4 adds `vehicleTypes`. Feature 5 adds `vehicles`. Feature 6 adds `destinations`. Feature 7 adds `drivers`. Feature 8 adds `vehicle_requests` and its stop, driver, and vehicle tables. Feature 9 adds `mileage_logs`. Feature 10 adds `issue_reports`. Feature 11 adds `maintenance_needs`. Feature 12 adds `service_types`. Feature 22 adds `vehicleTypes.requires_CDL` and `drivers.has_CDL`. Sequelize creates `id`, `createdAt`, and `updatedAt`, and stores attributes in snake_case columns (`underscored: true`). Those two CDL columns keep the capitals in the spec (`requires_CDL`, `has_CDL`).
+**Status:** Feature 2 adds `areas`. Feature 3 adds `roles`; the starter-kit course tables and `users.role` are removed. Feature 4 adds `vehicleTypes`. Feature 5 adds `vehicles`. Feature 6 adds `destinations`. Feature 7 adds `drivers`. Feature 8 adds `vehicle_requests` and its stop, driver, and vehicle tables. Feature 9 adds `mileage_logs`. Feature 10 adds `issue_reports`. Feature 11 adds `maintenance_needs`. Feature 12 adds `service_types`. Feature 22 adds `vehicleTypes.requires_CDL` and `drivers.has_CDL`. Feature 24 adds `users.default_area_id`. Sequelize creates `id`, `createdAt`, and `updatedAt`, and stores attributes in snake_case columns (`underscored: true`). Those two CDL columns keep the capitals in the spec (`requires_CDL`, `has_CDL`).
 
 ## `users`
 
@@ -10,6 +10,7 @@
 | `firstName` | STRING | Required. Replaced from the Google token on every login. No API changes it. |
 | `lastName` | STRING | Required. Replaced from the Google token on every login. No API changes it. |
 | `email` | STRING | Required, unique. Google login stores the lowercased token email. No API changes it. |
+| `defaultAreaId` (`default_area_id`) | INTEGER | Optional. References `areas.id`. Set only by admins (`PUT /api/users/:id`). Set to null when the area is deleted. (Feature 24) |
 | `createdAt` | DATE | Sequelize timestamp |
 | `updatedAt` | DATE | Sequelize timestamp |
 
@@ -264,6 +265,7 @@ Exactly one of the three parent ids is set (enforced by the API).
 - A user has many sessions. A session belongs to one user. Deleting the user deletes their sessions.
 - A user has many roles. A role belongs to one user. Deleting the user deletes their roles.
 - An area has many roles. A role optionally belongs to one area. Deleting the area deletes its roles.
+- An area has many users as their default area. A user optionally belongs to one default area. Deleting the area sets their default area to null (Feature 24).
 - An area has many vehicles. A vehicle belongs to one area. The area cannot be deleted while it still has vehicles.
 - A vehicle type has many vehicles. A vehicle belongs to one vehicle type. The vehicle type cannot be deleted while it still has vehicles.
 - A vehicle type has many vehicle type instructions. An instruction belongs to one vehicle type. The vehicle type cannot be deleted while it still has instructions.

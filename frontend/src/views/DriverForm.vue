@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useNoticeStore } from "../stores/notice.js";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import driverServices from "../services/driverServices.js";
 import { useRequest } from "../composables/useRequest.js";
 import { useUnsavedChanges } from "../composables/useUnsavedChanges.js";
@@ -20,6 +20,7 @@ const props = defineProps({
 });
 
 const router = useRouter();
+const route = useRoute();
 const formRef = ref(null);
 
 const blank = () => ({
@@ -97,6 +98,17 @@ const onUserPicked = (userId) => {
   if (user?.email && !form.value.email.trim()) form.value.email = user.email;
 };
 
+/**
+ * Feature 24: the user page's "Add driver" opens this form with `?userId=`. That user is picked as if chosen here, if
+ * they can still be linked; the pre-fill alone isn't an unsaved change.
+ */
+const preselectUser = () => {
+  const userId = Number(route.query.userId);
+  if (!loaded.value.users.some(({ id }) => id === userId)) return;
+  form.value.userId = userId;
+  onUserPicked(userId);
+};
+
 const toPayload = (values) => ({
   ...values,
   firstName: values.firstName.trim(),
@@ -139,6 +151,7 @@ watch(
             hasCDL: driver.hasCDL === true,
           }
         : blank();
+      if (!driver) preselectUser();
       snapshot();
     }
   },

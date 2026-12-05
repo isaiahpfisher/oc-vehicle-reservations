@@ -220,10 +220,11 @@ loadNeeds();
         Assigned to me
         <v-badge v-if="assignedCount" :content="assignedCount" :color="assignedOnly ? 'surface' : 'primary'" inline />
       </v-btn>
-      <!-- Like the vehicle list's "Needs attention": the needs keeping a vehicle off trips. -->
+      <!-- Like the vehicle list's "Needs attention": the needs keeping a vehicle off trips. Feature 24: primary, like every
+           list toggle; at AAA contrast the error color reads as a muddy brick red. -->
       <v-btn
         :variant="outOfServiceOnly ? 'flat' : 'outlined'"
-        color="error"
+        color="primary"
         :prepend-icon="outOfServiceOnly ? 'mdi-check' : 'mdi-car-off'"
         height="40"
         class="oc-cta"
@@ -233,7 +234,7 @@ loadNeeds();
         @click="outOfServiceOnly = !outOfServiceOnly"
       >
         Out of service
-        <v-badge v-if="outOfServiceCount" :content="outOfServiceCount" :color="outOfServiceOnly ? 'surface' : 'error'" inline />
+        <v-badge v-if="outOfServiceCount" :content="outOfServiceCount" :color="outOfServiceOnly ? 'surface' : 'primary'" inline />
       </v-btn>
     </div>
 
