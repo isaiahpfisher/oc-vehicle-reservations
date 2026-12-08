@@ -19,6 +19,9 @@ import serviceLogModel from "./serviceLog.model.js";
 import maintenanceNeedModel from "./maintenanceNeed.model.js";
 import vehicleTypeInstructionModel from "./vehicleTypeInstruction.model.js";
 import noteModel from "./note.model.js";
+import vehicleReservationEmailModel from "./vehicleReservationEmail.model.js";
+import requestEmailModel from "./requestEmail.model.js";
+import requestEmailRecipientModel from "./requestEmailRecipient.model.js";
 
 const db = {};
 db.Sequelize = Sequelize;
@@ -44,6 +47,9 @@ db.serviceLog = serviceLogModel(sequelize, Sequelize);
 db.maintenanceNeed = maintenanceNeedModel(sequelize, Sequelize);
 db.vehicleTypeInstruction = vehicleTypeInstructionModel(sequelize, Sequelize);
 db.note = noteModel(sequelize, Sequelize);
+db.vehicleReservationEmail = vehicleReservationEmailModel(sequelize, Sequelize);
+db.requestEmail = requestEmailModel(sequelize, Sequelize);
+db.requestEmailRecipient = requestEmailRecipientModel(sequelize, Sequelize);
 
 db.user.hasMany(db.session, {
   foreignKey: "userId",
@@ -387,5 +393,19 @@ db.maintenanceNeed.hasMany(db.note, { foreignKey: "maintenanceNeedId", as: "note
 db.note.belongsTo(db.maintenanceNeed, { foreignKey: "maintenanceNeedId", as: "maintenanceNeed", onDelete: "CASCADE" });
 db.user.hasMany(db.note, { foreignKey: "authorId", as: "notes", onDelete: "RESTRICT" });
 db.note.belongsTo(db.user, { foreignKey: "authorId", as: "author", onDelete: "RESTRICT" });
+
+// Feature 16: one reservation email per vehicle, and the request's email stream.
+db.vehicle.hasOne(db.vehicleReservationEmail, { foreignKey: "vehicleId", as: "reservationEmail", onDelete: "CASCADE" });
+db.vehicleReservationEmail.belongsTo(db.vehicle, { foreignKey: "vehicleId", as: "vehicle", onDelete: "CASCADE" });
+db.vehicleRequest.hasMany(db.requestEmail, { foreignKey: "vehicleRequestId", as: "emails", onDelete: "RESTRICT" });
+db.requestEmail.belongsTo(db.vehicleRequest, { foreignKey: "vehicleRequestId", as: "vehicleRequest", onDelete: "RESTRICT" });
+db.vehicle.hasMany(db.requestEmail, { foreignKey: "vehicleId", as: "requestEmails", onDelete: "SET NULL" });
+db.requestEmail.belongsTo(db.vehicle, { foreignKey: "vehicleId", as: "vehicle", onDelete: "SET NULL" });
+db.user.hasMany(db.requestEmail, { foreignKey: "senderUserId", as: "sentRequestEmails", onDelete: "SET NULL" });
+db.requestEmail.belongsTo(db.user, { foreignKey: "senderUserId", as: "sender", onDelete: "SET NULL" });
+db.requestEmail.hasMany(db.requestEmailRecipient, { foreignKey: "requestEmailId", as: "recipients", onDelete: "CASCADE" });
+db.requestEmailRecipient.belongsTo(db.requestEmail, { foreignKey: "requestEmailId", as: "requestEmail", onDelete: "CASCADE" });
+db.user.hasMany(db.requestEmailRecipient, { foreignKey: "userId", as: "requestEmailRecipients", onDelete: "RESTRICT" });
+db.requestEmailRecipient.belongsTo(db.user, { foreignKey: "userId", as: "user", onDelete: "RESTRICT" });
 
 export default db;

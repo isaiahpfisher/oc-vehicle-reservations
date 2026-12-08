@@ -3,6 +3,7 @@ import db from "../models/index.js";
 import logger from "../config/logger.js";
 import { requiredInt } from "../helpers/fields.js";
 import { noteInclude, sanitizeNoteContent, toNoteResponse } from "../helpers/notes.js";
+import { sendNoteEmail } from "../services/requestEmails.js";
 import { isAdmin } from "../authorization/authorization.js";
 import { NOTE_PARENTS, canSeeHiddenNotes } from "../authorization/noteScope.js";
 import { NOTE_PARENT_KEYS } from "../models/note.model.js";
@@ -147,6 +148,14 @@ exports.create = async (req, res) => {
 
     const created = await db.note.create({ [key]: parentId, authorId: req.user.id, content, isVisible, includeInEmail });
     const note = await db.note.findByPk(created.id, { include: noteInclude() });
+
+    if (key === "vehicleRequestId" && note.isVisible) {
+      try {
+        await sendNoteEmail({ note, sender: req.user });
+      } catch (err) {
+        logger.error(`note email failed: ${err.message}`);
+      }
+    }
 
     return res.status(201).send(toNoteResponse(note));
   } catch (err) {

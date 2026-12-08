@@ -254,7 +254,7 @@ Requests restrict deleting the user who made them and the area, destinations, dr
 | `author_id` | INTEGER | Required. References `users.id`. Set from the signed-in user. |
 | `content` | TEXT | Required. Markup and control characters stripped, then trimmed. Never empty. |
 | `is_visible` | BOOLEAN | Required, default `true`. `false` hides the note from users without admin, area admin, or maintenance. |
-| `include_in_email` | BOOLEAN | Required, default `false`. Unused until the emails feature. |
+| `include_in_email` | BOOLEAN | Required, default `false`. Feature 16 does not use it. |
 | `createdAt` | DATE | Sequelize timestamp |
 | `updatedAt` | DATE | Sequelize timestamp |
 
@@ -290,3 +290,49 @@ Exactly one of the three parent ids is set (enforced by the API).
 - A vehicle has many maintenance needs. A maintenance need belongs to one vehicle. The vehicle cannot be deleted while it still has maintenance needs.
 - A vehicle request, issue report, or maintenance need has many notes. A note belongs to exactly one of them. Deleting the parent deletes its notes.
 - A user has many notes as author. A note belongs to one author. The author cannot be deleted while they still have notes.
+
+## `vehicle_reservation_emails` (Feature 16)
+
+One row per vehicle. Created with the vehicle. Text is trimmed; blank is null.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `vehicle_id` | INTEGER | Required, unique, FK → vehicles. Deleting the vehicle deletes this row. |
+| `pickup_instructions` | TEXT | Nullable |
+| `parking_space` | TEXT | Nullable |
+| `key_pickup` | TEXT | Nullable |
+| `return_instructions` | TEXT | Nullable |
+| `gas_instructions` | TEXT | Nullable |
+| `cleaning_instructions` | TEXT | Nullable |
+| `key_return` | TEXT | Nullable |
+| `point_of_contact` | TEXT | Nullable |
+| `createdAt` / `updatedAt` | DATE | Sequelize timestamps |
+
+## `request_emails` (Feature 16)
+
+One row per email on a request's stream. `kind` is `status`, `reservation`, or `custom`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `vehicle_request_id` | INTEGER | Required, FK → vehicle requests |
+| `vehicle_id` | INTEGER | Nullable, FK → vehicles. Set for a reservation email. |
+| `assignment_id` | INTEGER | Nullable, unique. The assignment a reservation email was sent for. Not a foreign key, so removing the assignment keeps the stream row. |
+| `kind` | ENUM | `status`, `reservation`, `custom` |
+| `subject` | TEXT | Required |
+| `body` | TEXT | Required |
+| `sender_user_id` | INTEGER | Nullable, FK → users |
+| `tracks_read` | BOOLEAN | Required. True for a staff-caused email. |
+| `read_at` | DATE | Nullable. Set when the requester opens the request. |
+| `sent_at` | DATE | Required |
+| `createdAt` / `updatedAt` | DATE | Sequelize timestamps |
+
+## `request_email_recipients` (Feature 16)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `request_email_id` | INTEGER | Required, FK → request emails. Deleting the email deletes these rows. |
+| `user_id` | INTEGER | Required, FK → users. Unique with `request_email_id`. |
+
+- A vehicle has one reservation email. Deleting the vehicle deletes it.
+- A vehicle request has many request emails. A request email belongs to one request.
+- A request email has many recipients. A recipient belongs to one email and one user.

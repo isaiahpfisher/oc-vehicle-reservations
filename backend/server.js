@@ -1,4 +1,5 @@
 import "./app/config/env.js";
+import { enableSmtp } from "./app/services/mailer.js";
 import routes from "./app/routes/index.js";
 import express from "express";
 import cors from "cors";
@@ -12,6 +13,10 @@ const shouldAlterSchema =
   (process.env.NODE_ENV === "development" && process.env.SEQUELIZE_SYNC_ALTER !== "false");
 
 const syncOptions = shouldAlterSchema ? { alter: true } : {};
+
+if (process.env.NODE_ENV !== "test") {
+  enableSmtp();
+}
 
 if (process.env.NODE_ENV !== "test") {
   db.sequelize

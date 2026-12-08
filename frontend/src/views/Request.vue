@@ -23,6 +23,7 @@ import DriversField from "../components/requests/DriversField.vue";
 import AssignVehiclesDialog from "../components/requests/AssignVehiclesDialog.vue";
 import ProblemList from "../components/vehicles/ProblemList.vue";
 import NotesThread from "../components/notes/NotesThread.vue";
+import RequestEmails from "../components/requests/RequestEmails.vue";
 import {
   OPEN_STATUSES,
   STATUS_OPTIONS,
@@ -698,6 +699,8 @@ const saveVehicles = async (vehicleIds) => {
               </template>
             </SectionCard>
           </v-form>
+
+          <RequestEmails :request-id="request.id" />
 
           <SectionCard v-if="canCancel" title="Cancel request" subtitle="An admin will stop working on it. This can't be undone.">
             <v-alert v-if="actionError" type="error" density="compact" class="mb-4">{{ actionError }}</v-alert>

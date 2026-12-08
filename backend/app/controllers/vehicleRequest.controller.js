@@ -16,6 +16,7 @@ import { REQUEST_STATUSES } from "../models/vehicleRequest.model.js";
 import { canManageRequest, canViewRequest, isTripDriver, managedRequestsWhere } from "../authorization/vehicleRequestScope.js";
 import { noteCountsFor } from "../helpers/noteCounts.js";
 import { existingDestinationAt, sameAddress } from "../helpers/destinations.js";
+import { markStaffEmailsRead, recordStatusEmail } from "../services/requestEmails.js";
 
 const exports = {};
 
@@ -375,6 +376,10 @@ exports.findOne = async (req, res) => {
       return notFound(res, requestId);
     }
 
+    if (request.userId === req.user.id) {
+      await markStaffEmailsRead(request.id);
+    }
+
     return res.send(await respond(request, req.user));
   } catch (err) {
     return sendError(res, err, "Failed to fetch vehicle request.");
@@ -473,6 +478,7 @@ exports.update = async (req, res) => {
       }
     }
 
+    const previousStatus = request.status;
     let status = request.status;
     if (statusChanging) {
       status = body.status;
@@ -514,6 +520,10 @@ exports.update = async (req, res) => {
         await saveVehicles(request.id, vehicleIds, transaction);
       }
     });
+
+    if (status !== previousStatus) {
+      await recordStatusEmail({ requestId: request.id, status, sender: req.user });
+    }
 
     return res.send(await respond(await loadRequest(request.id), req.user));
   } catch (err) {

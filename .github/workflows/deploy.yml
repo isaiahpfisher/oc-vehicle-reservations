@@ -57,6 +57,11 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       AREA_LOGO_PREFIX: prod
+      MAIL_HOST: smtp.gmail.com
+      MAIL_PORT: "465"
+      MAIL_USER: ocvehiclerequests@gmail.com
+      MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+      MAIL_FROM: "OC Vehicles <ocvehiclerequests@gmail.com>"
 
     defaults:
       run:
@@ -89,6 +94,11 @@ jobs:
           echo SUPABASE_URL="$SUPABASE_URL" >> .env
           echo SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" >> .env
           echo AREA_LOGO_PREFIX="$AREA_LOGO_PREFIX" >> .env
+          echo MAIL_HOST="$MAIL_HOST" >> .env
+          echo MAIL_PORT="$MAIL_PORT" >> .env
+          echo MAIL_USER="$MAIL_USER" >> .env
+          echo MAIL_PASSWORD="$MAIL_PASSWORD" >> .env
+          echo MAIL_FROM="$MAIL_FROM" >> .env
 
       - name: Bundle deploy folder
         run: npm run bundle

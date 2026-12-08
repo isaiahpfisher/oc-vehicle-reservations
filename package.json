@@ -21,6 +21,7 @@
     "make-maintenance": "npm run make-maintenance --prefix backend --",
     "drop-extra-indexes": "npm run drop-extra-indexes --prefix backend --",
     "reset-local-data": "npm run reset-local-data --prefix backend --",
+    "send-trip-instructions": "npm run send-trip-instructions --prefix backend --",
     "specs:pdf": "node scripts/export-specs-pdf.mjs",
     "specs:pdf:app": "node scripts/export-app-specs-pdf.mjs",
     "specs:pdf:setup": "npx puppeteer browsers install chrome",

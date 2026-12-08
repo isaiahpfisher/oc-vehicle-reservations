@@ -42,8 +42,11 @@ Configure these as GitHub repository secrets. Never commit their values or the S
 | `SEQUELIZE_SYNC_ALTER` | `false`. New tables are still created; set `true` for one deploy to add columns to existing tables. |
 | `SUPABASE_URL` | Supabase project URL for area logo storage (Feature 17), e.g. `https://<project>.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key. Server-only; never expose it to the frontend. |
+| `MAIL_PASSWORD` | Gmail App Password for `ocvehiclerequests@gmail.com`. The workflow sends as `OC Vehicles <ocvehiclerequests@gmail.com>` through `smtp.gmail.com`. |
 
 The workflow sets `AREA_LOGO_PREFIX=prod`, so production logos go in the `prod/` folder of the `area-logos` bucket. Don't use `prod` as your local prefix.
+
+Trip instructions go out at 4:00 AM America/Chicago because the server cron runs then. From `backend/` (or the deployed app directory), `npm run send-trip-instructions` sends the next Chicago day's emails whenever you run it. The commands that install the server cron job are in [docs/cron-job.md](docs/cron-job.md).
 
 ---
 
