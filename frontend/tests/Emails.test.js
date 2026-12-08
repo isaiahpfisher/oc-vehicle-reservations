@@ -18,8 +18,6 @@ vi.mock("../src/services/services.js", () => ({
 
 vi.mock("../src/services/emailServices.js", () => ({
   default: {
-    getReservationEmail: vi.fn(),
-    updateReservationEmail: vi.fn(),
     getEmails: vi.fn(),
     sendEmail: vi.fn(),
   },
@@ -88,17 +86,6 @@ const vehicle = {
   licensePlate: "ABC123",
   licensePlateExpirationDate: "2027-09-01",
   status: "active",
-};
-
-const reservationEmail = {
-  pickup_instructions: "Meet at the west door.",
-  parking_space: "Lot C, space 12",
-  key_pickup: null,
-  return_instructions: null,
-  gas_instructions: null,
-  cleaning_instructions: null,
-  key_return: null,
-  point_of_contact: null,
 };
 
 const trip = {
@@ -184,8 +171,6 @@ beforeEach(async () => {
   });
   vehicleServices.getVehicles.mockResolvedValue({ data: [vehicle] });
   vehicleServices.getVehicle.mockResolvedValue({ data: vehicle });
-  emailServices.getReservationEmail.mockResolvedValue({ data: reservationEmail });
-  emailServices.updateReservationEmail.mockResolvedValue({ data: reservationEmail });
   emailServices.getEmails.mockResolvedValue({ data: [statusEmail] });
   emailServices.sendEmail.mockResolvedValue({ data: statusEmail });
   requestServices.getRequest.mockResolvedValue({ data: trip });
@@ -199,30 +184,16 @@ afterEach(() => {
 
 describe("Feature 16 — Emails", () => {
   describe("US-16.1 — Edit a vehicle's reservation email", () => {
-    it("Area admin sees the Reservation email section", async () => {
+    // Feature 23 removes the Reservation email section from the vehicle page.
+    it("Area admin does not see the Reservation email section", async () => {
       signIn(areaAdmin);
       await mountAppAt("/vehicles/3");
 
       await waitFor(() => {
-        expect(document.body.textContent).toContain("Reservation email");
-        expect(document.body.textContent).toContain("Parking space");
+        expect(document.body.textContent).toContain("Details");
       });
-    });
-
-    it("Area admin saves a reservation email", async () => {
-      signIn(areaAdmin);
-      await mountAppAt("/vehicles/3");
-      const field = await waitFor(() => {
-        const match = wrapper.findAllComponents({ name: "VTextarea" }).find((component) => component.props("label") === "Parking space");
-        expect(match).toBeDefined();
-        return match;
-      });
-
-      await field.setValue("Lot C, space 12");
-      document.querySelector("[data-test='reservation-email-save']").click();
-      await settle();
-
-      expect(emailServices.updateReservationEmail).toHaveBeenCalledWith(3, expect.objectContaining({ parking_space: "Lot C, space 12" }));
+      expect(document.body.textContent).not.toContain("Reservation email");
+      expect(document.querySelector("[data-test='reservation-email']")).toBeNull();
     });
   });
 
@@ -258,58 +229,43 @@ describe("Feature 16 — Emails", () => {
       });
     });
 
+    // Feature 23 (US-23.3) removes the box for sending an email from the request page.
     it("Requester sends a custom email to the other people on the ticket", async () => {
       signIn(requester);
-      const custom = {
-        ...statusEmail,
-        id: 2,
-        kind: "custom",
-        subject: "Reservation 12",
-        body: "We will be late.",
-        read: null,
-      };
-      emailServices.getEmails.mockResolvedValueOnce({ data: [] }).mockResolvedValue({ data: [custom] });
       await mountAppAt("/requests/12");
-      const field = await waitFor(() => {
-        const match = wrapper.find("[data-test='email-body'] textarea");
-        expect(match.exists()).toBe(true);
-        return match;
-      });
 
-      await field.setValue("We will be late.");
-      document.querySelector("[data-test='send-email']").click();
-      await settle();
-
-      expect(emailServices.sendEmail).toHaveBeenCalledWith(12, { body: "We will be late." });
       await waitFor(() => {
-        expect(document.body.textContent).toContain("We will be late.");
+        expect(document.body.textContent).toContain("Emails");
       });
+      expect(document.querySelector("[data-test='send-email']")).toBeNull();
+      expect(document.querySelector("[data-test='email-body']")).toBeNull();
+      expect(emailServices.sendEmail).not.toHaveBeenCalled();
     });
 
+    // Feature 23 (US-23.3) removes the box for sending an email from the request page.
     it("Custom email with an empty body is rejected", async () => {
       signIn(requester);
-      emailServices.getEmails.mockResolvedValue({ data: [] });
       await mountAppAt("/requests/12");
+
       await waitFor(() => {
-        expect(document.querySelector("[data-test='send-email']")).toBeTruthy();
+        expect(document.querySelector("[data-test='emails']")).toBeTruthy();
       });
-
-      document.querySelector("[data-test='send-email']").click();
-      await settle();
-
+      expect(document.querySelector("[data-test='send-email']")).toBeNull();
       expect(emailServices.sendEmail).not.toHaveBeenCalled();
-      expect(document.body.textContent).toContain("Missing email.");
     });
   });
 
   describe("US-16.5 — Mark staff emails read when the requester visits", () => {
+    // Feature 23 (FR-005) removes the Unread and Read tags from the sent email list.
     it("Admin sees Unread on a new staff message", async () => {
       signIn(systemAdmin);
       await mountAppAt("/requests/12");
 
       await waitFor(() => {
-        expect(document.body.textContent).toContain("Unread");
+        expect(document.querySelector("[data-test='email-subject']")?.textContent).toContain("Reservation 12 has been set to reserved");
       });
+      expect(document.querySelector("[data-test='email-read']")).toBeNull();
+      expect(document.body.textContent).not.toContain("Unread");
     });
 
     it("Requester does not see a read tag", async () => {

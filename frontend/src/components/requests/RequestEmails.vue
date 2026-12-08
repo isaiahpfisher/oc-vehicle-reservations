@@ -9,10 +9,8 @@ const props = defineProps({
 });
 
 const emails = ref([]);
-const draft = ref("");
 const error = ref("");
 const loading = ref(true);
-const sending = ref(false);
 
 const load = async () => {
   loading.value = true;
@@ -26,24 +24,28 @@ const load = async () => {
   }
 };
 
-const send = async () => {
-  const body = draft.value.trim();
-  if (!body) {
-    error.value = "Missing email.";
-    return;
-  }
+/** The first line of the message, the way an inbox shows a preview. */
+const preview = (body) =>
+  String(body ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .find(Boolean) ?? "";
 
-  sending.value = true;
-  error.value = "";
-  try {
-    await emailServices.sendEmail(props.requestId, { body });
-    draft.value = "";
-    await load();
-  } catch (err) {
-    error.value = Utils.errorMessage(err, "Failed to send email.");
-  } finally {
-    sending.value = false;
+const sentLabel = (value) => {
+  if (!value) {
+    return "";
   }
+  const date = new Date(value);
+  const now = new Date();
+  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  if (sameDay) {
+    return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  }).format(date);
 };
 
 onMounted(load);
@@ -53,28 +55,32 @@ onMounted(load);
   <SectionCard title="Emails" data-test="emails">
     <v-alert v-if="error" type="error" density="compact" class="mb-4" data-test="email-error">{{ error }}</v-alert>
     <p v-if="!loading && !emails.length" class="text-body-medium text-medium-emphasis">No emails yet.</p>
-    <div v-for="email in emails" :key="email.id" class="mb-4" data-test="email">
-      <div class="d-flex align-center ga-2">
-        <div class="text-title-small" data-test="email-subject">{{ email.subject }}</div>
-        <v-chip v-if="email.read" size="small" :color="email.read === 'unread' ? 'primary' : 'secondary'" data-test="email-read">
-          {{ email.read === "unread" ? "Unread" : "Read" }}
-        </v-chip>
-      </div>
-      <pre class="email-body text-body-medium mt-1">{{ email.body }}</pre>
-    </div>
-    <v-form class="d-flex flex-column ga-3" @submit.prevent="send">
-      <v-textarea v-model="draft" label="Email" rows="3" data-test="email-body" />
-      <div class="d-flex justify-end">
-        <v-btn type="submit" color="primary" class="oc-cta" :loading="sending" data-test="send-email">Send email</v-btn>
-      </div>
-    </v-form>
+    <v-list v-if="emails.length" class="email-inbox" lines="two" density="comfortable" bg-color="transparent">
+      <template v-for="(email, index) in emails" :key="email.id">
+        <v-divider v-if="index > 0" />
+        <v-list-item data-test="email" class="px-0">
+          <v-list-item-title class="text-body-large" data-test="email-subject">{{ email.subject }}</v-list-item-title>
+          <v-list-item-subtitle v-if="preview(email.body)" data-test="email-preview">{{ preview(email.body) }}</v-list-item-subtitle>
+          <template #append>
+            <span class="email-sent text-body-small text-medium-emphasis" data-test="email-sent">{{ sentLabel(email.sent_at) }}</span>
+          </template>
+        </v-list-item>
+      </template>
+    </v-list>
   </SectionCard>
 </template>
 
 <style scoped>
-.email-body {
-  white-space: pre-wrap;
-  font-family: inherit;
-  margin: 0;
+.email-inbox {
+  margin: 8px -24px -24px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.email-inbox :deep(.v-list-item) {
+  padding-inline: 24px;
+}
+
+.email-sent {
+  white-space: nowrap;
 }
 </style>

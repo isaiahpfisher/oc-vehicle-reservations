@@ -46,6 +46,8 @@ Configure these as GitHub repository secrets. Never commit their values or the S
 
 The workflow sets `AREA_LOGO_PREFIX=prod`, so production logos go in the `prod/` folder of the `area-logos` bucket. Don't use `prod` as your local prefix.
 
+Trip instructions go out at 4:00 AM America/Chicago because the server cron runs then. From `backend/` (or the deployed app directory), `npm run send-trip-instructions` sends the next Chicago day's emails whenever you run it. The commands that install the server cron job are in [docs/cron-job.md](docs/cron-job.md).
+
 ---
 
 ## Getting started

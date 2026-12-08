@@ -16,7 +16,8 @@
     "make-maintenance": "node scripts/make-maintenance.mjs",
     "seed": "node scripts/seed.mjs",
     "drop-extra-indexes": "node scripts/drop-extra-indexes.mjs",
-    "reset-local-data": "node scripts/reset-local-data.mjs"
+    "reset-local-data": "node scripts/reset-local-data.mjs",
+    "send-trip-instructions": "node scripts/send-trip-instructions.mjs"
   },
   "keywords": [
     "node.js",

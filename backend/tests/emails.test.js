@@ -6,7 +6,7 @@ import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
 import { syncTestDatabase, createUserWithRoles } from "./helpers.js";
-import { clearDelivered, deliveredEmails } from "../app/services/mailer.js";
+import { clearDelivered, deliveredEmails, formatFrom, plainTextToHtml } from "../app/services/mailer.js";
 import { sendReservationEmail } from "../app/services/requestEmails.js";
 
 const bearer = (token) => ({ Authorization: `Bearer ${token}` });
@@ -138,6 +138,7 @@ describe("Feature 16 — Emails", () => {
   });
 
   describe("US-16.2 — Email the requester when a request status changes", () => {
+    // Feature 23: status emails use the trip name, a status label, and the sender's name and email.
     it("Status change emails the requester", async () => {
       const { area } = await seedAreaAndType();
       const requester = await signIn([], { email: "requester@oc.edu" });
@@ -150,8 +151,9 @@ describe("Feature 16 — Emails", () => {
       expect(deliveredEmails()).toEqual([
         {
           to: "requester@oc.edu",
-          subject: "Reservation 12 has been set to awaiting_vehicle",
-          body: "Reservation 12 has been set to awaiting_vehicle",
+          subject: "Reservation 12 Awaiting vehicle: Trip with no destinations",
+          body: "Reservation 12 has been set to Awaiting vehicle.\n\nJane Doe\nadmin@oc.edu",
+          replyTo: "admin@oc.edu",
         },
       ]);
     });
@@ -170,8 +172,8 @@ describe("Feature 16 — Emails", () => {
         expect.objectContaining({
           vehicle_request_id: 12,
           kind: "status",
-          subject: "Reservation 12 has been set to reserved",
-          body: "Reservation 12 has been set to reserved",
+          subject: "Reservation 12 Reserved: Trip with no destinations",
+          body: "Reservation 12 has been set to Reserved.\n\nJane Doe\nadmin@oc.edu",
         }),
       ]);
     });
@@ -405,6 +407,21 @@ describe("Feature 16 — Emails", () => {
       const stream = await request(app).get("/api/requests/12/emails").set(admin.headers);
 
       expect(stream.body[0].read).toBe("unread");
+    });
+  });
+
+  describe("Outbound mail format", () => {
+    it("renders the same words as a letter and keeps the From mailbox aligned", () => {
+      const html = plainTextToHtml("Oklahoma Christian University\nVehicle reservations\n\nBring cones.\n\nTaylor <Athletics>\narea@oc.edu");
+      expect(html).toContain("color:#801328");
+      expect(html).toContain("Bring cones.");
+      expect(html).toContain("Taylor &lt;Athletics&gt;");
+      expect(html).toContain("mailto:area@oc.edu");
+      expect(html).not.toContain("<Athletics>");
+
+      expect(formatFrom("vehicles@oc.edu", "vehicles@oc.edu")).toBe("OC Vehicle Reservations <vehicles@oc.edu>");
+      expect(formatFrom("OC Vehicles <vehicles@oc.edu>", "vehicles@oc.edu")).toBe("OC Vehicles <vehicles@oc.edu>");
+      expect(formatFrom("someone@oc.edu", "vehicles@oc.edu")).toBe("OC Vehicle Reservations <vehicles@oc.edu>");
     });
   });
 });
