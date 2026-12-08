@@ -585,7 +585,9 @@ Requests are never deleted, so these return `400` while a request points at the 
 
 `GET /api/requests/:requestId` by the requester marks that request's unread staff emails read. The request body is unchanged.
 
-`sendReservationEmail({ requestId, vehicleId, senderUserId })` in `backend/app/services/requestEmails.js` sends one reservation email for the current assignment. It is not an HTTP route. A later cron feature calls it. Every sent email, including status and custom mail, goes to the recipient's Google sign-in address through SMTP (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`).
+`sendReservationEmail({ requestId, vehicleId, senderUserId })` in `backend/app/services/requestEmails.js` sends one reservation email for the current assignment. It is not an HTTP route. Every sent email, including status and custom mail, goes out through SMTP (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`).
+
+`npm run send-trip-instructions` (`backend/scripts/send-trip-instructions.mjs`) is the Feature 23 job. It emails drivers on the next Chicago day's approved trips the vehicle type instructions (the area's, or the default when the area has none) and stores them on the request stream. The command does not check the clock. The server cron runs it at 4:00 AM America/Chicago. The subject is `Reservation <id> instructions: <trip name>`. Replies go to that area's admins. That message uses the same plain-text and HTML letter as other mail. It is not an HTTP route. A visible note on a request (`POST /api/notes`, `isVisible: true`) also emails the requester, the drivers, and the area admins, except the user who wrote the note. The subject is the trip name. The body is the note text, a blank line, then the posting user's name and email. Replies go to that email. The SMTP message is those words as plain text and as a simple HTML letter, sent from the authenticated mailbox.
 
 | Condition | Status | Body |
 | --------- | ------ | ---- |

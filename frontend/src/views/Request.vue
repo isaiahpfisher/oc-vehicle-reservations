@@ -584,6 +584,8 @@ const saveVehicles = async (vehicleIds) => {
             </template>
           </SectionCard>
 
+          <RequestEmails :request-id="request.id" />
+
           <SectionCard v-if="canCancel" title="Cancel request" subtitle="An admin will stop working on it. This can't be undone.">
             <v-alert v-if="actionError" type="error" density="compact" class="mb-4">{{ actionError }}</v-alert>
             <v-btn color="error" variant="outlined" prepend-icon="mdi-cancel" class="oc-cta" data-test="cancel-request" @click="cancelRequest">
@@ -757,8 +759,6 @@ const saveVehicles = async (vehicleIds) => {
             </v-menu>
           </template>
         </SectionCard>
-
-        <RequestEmails v-if="request" :request-id="request.id" />
 
         <SectionCard title="Notes" data-test="request-notes">
           <NotesThread parent-key="vehicleRequestId" :parent-id="request.id" />

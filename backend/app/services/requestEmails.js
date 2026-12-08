@@ -65,7 +65,7 @@ export const toStreamEmail = (row, { hideRead = false } = {}) => ({
   sent_at: row.sentAt,
 });
 
-const storeEmail = async ({ request, kind, subject, body, senderUserId, tracksRead, vehicleId, assignmentId, recipientIds }) => {
+const storeEmail = async ({ request, kind, subject, body, senderUserId, tracksRead, vehicleId, assignmentId, recipientIds, addresses = null, replyTo = null }) => {
   const email = await db.requestEmail.create({
     vehicleRequestId: request.id,
     vehicleId: vehicleId ?? null,
@@ -78,16 +78,32 @@ const storeEmail = async ({ request, kind, subject, body, senderUserId, tracksRe
     sentAt: new Date(),
   });
 
-  if (recipientIds.length) {
-    await db.requestEmailRecipient.bulkCreate(recipientIds.map((userId) => ({ requestEmailId: email.id, userId })));
-    const users = await db.user.findAll({ where: { id: recipientIds } });
-    for (const user of users) {
-      await deliver({ to: user.email, subject, body });
-    }
+  const ids = [...new Set((recipientIds ?? []).filter((id) => id != null))];
+  if (ids.length) {
+    await db.requestEmailRecipient.bulkCreate(ids.map((userId) => ({ requestEmailId: email.id, userId })));
+  }
+
+  // `addresses` is the exact recipient list (a driver's trip email may not be a user account).
+  // Callers that omit it still deliver to the linked users.
+  let targets;
+  if (addresses) {
+    targets = [...new Set(addresses.filter(Boolean))];
+  } else if (ids.length) {
+    const users = await db.user.findAll({ where: { id: ids } });
+    targets = users.map((user) => user.email);
+  } else {
+    targets = [];
+  }
+
+  for (const to of targets) {
+    await deliver({ to, subject, body, replyTo });
   }
 
   return loadEmail(email.id);
 };
+
+/** Record one sent message on a request and deliver it. Used by the trip-instruction job and note mail. */
+export const appendRequestEmail = (fields) => storeEmail(fields);
 
 export const listRequestEmails = async (requestId) => {
   const rows = await db.requestEmail.findAll({
@@ -104,16 +120,45 @@ export const markStaffEmailsRead = (requestId) =>
     { where: { vehicleRequestId: requestId, tracksRead: true, readAt: null } },
   );
 
+const STATUS_LABELS = {
+  pending: "Pending",
+  awaiting_vehicle: "Awaiting vehicle",
+  reserved: "Reserved",
+  returned: "Returned",
+  cancelled: "Cancelled",
+  denied: "Denied",
+};
+
+/** Same trip name notes and instruction emails use. */
+const tripName = (request) => {
+  const names = [...(request.stops ?? [])]
+    .sort((a, b) => a.stopOrder - b.stopOrder)
+    .map((stop) => stop.destination?.name)
+    .filter(Boolean);
+  if (!names.length) {
+    return "Trip with no destinations";
+  }
+  return `Trip to ${names[0]}${names.length > 1 ? ` +${names.length - 1} more` : ""}`;
+};
+
+const signatureFor = (user) => [user ? `${user.firstName} ${user.lastName}`.trim() : "", user?.email].filter(Boolean).join("\n");
+
 export const recordStatusEmail = async ({ requestId, status, sender }) => {
-  const request = await db.vehicleRequest.findByPk(requestId);
-  const text = `Reservation ${request.id} has been set to ${status}`;
+  const request = await db.vehicleRequest.findByPk(requestId, {
+    include: [{ model: db.vehicleRequestDestination, as: "stops", include: [{ model: db.destination, as: "destination" }] }],
+  });
+  const author = await db.user.findByPk(sender.id, { attributes: ["email", "firstName", "lastName"] });
+  const label = STATUS_LABELS[status] ?? status;
+  const sentence = `Reservation ${request.id} has been set to ${label}.`;
+  const signature = signatureFor(author);
   const tracksRead = sender.id !== request.userId && isStaff(sender);
 
   return storeEmail({
     request,
     kind: "status",
-    subject: text,
-    body: text,
+    subject: `Reservation ${request.id} ${label}: ${tripName(request)}`,
+    body: signature ? `${sentence}\n\n${signature}` : sentence,
+    replyTo: author?.email ?? null,
     senderUserId: sender.id,
     tracksRead,
     recipientIds: [request.userId],
@@ -199,4 +244,77 @@ export const sendCustomEmail = async ({ request, sender, body }) => {
     tracksRead,
     recipientIds: [...recipientIds],
   });
+};
+
+/**
+ * Feature 23: a note everyone on the request can read goes to the requester, the drivers, and the area admins.
+ * The person who wrote it is left out. A staff-only note, or a note on another record, does not.
+ */
+export const sendNoteEmail = async ({ note, sender }) => {
+  if (!note?.vehicleRequestId || !note.isVisible) {
+    return { sent: false };
+  }
+
+  const request = await db.vehicleRequest.findByPk(note.vehicleRequestId, {
+    include: [
+      { model: db.user, as: "user" },
+      { model: db.vehicleRequestDriver, as: "requestDrivers", include: [{ model: db.driver, as: "driver" }] },
+      { model: db.vehicleRequestDestination, as: "stops", include: [{ model: db.destination, as: "destination" }] },
+    ],
+  });
+  if (!request) {
+    return { sent: false };
+  }
+
+  const authorId = sender?.id ?? note.authorId;
+  const author = await db.user.findByPk(authorId, { attributes: ["email", "firstName", "lastName"] });
+  const signature = signatureFor(author);
+  const requestName = tripName(request);
+  const wroteIt = (email) => author?.email && email?.toLowerCase() === author.email.toLowerCase();
+
+  const addresses = new Set();
+  const recipientIds = new Set();
+  if (request.user?.email && request.userId !== authorId && !wroteIt(request.user.email)) {
+    addresses.add(request.user.email);
+    recipientIds.add(request.userId);
+  }
+  for (const link of request.requestDrivers ?? []) {
+    if (link.driver?.userId === authorId) {
+      continue;
+    }
+    if (link.driver?.email && !wroteIt(link.driver.email)) {
+      addresses.add(link.driver.email);
+    }
+    if (link.driver?.userId) {
+      recipientIds.add(link.driver.userId);
+    }
+  }
+
+  const admins = await db.role.findAll({
+    where: { role: "area_admin", areaId: request.areaId },
+    include: [{ model: db.user, as: "user" }],
+  });
+  for (const role of admins) {
+    if (role.userId === authorId || wroteIt(role.user?.email)) {
+      continue;
+    }
+    if (role.user?.email) {
+      addresses.add(role.user.email);
+      recipientIds.add(role.userId);
+    }
+  }
+
+  await storeEmail({
+    request,
+    kind: "custom",
+    subject: requestName,
+    body: signature ? `${note.content}\n\n${signature}` : note.content,
+    replyTo: author?.email ?? null,
+    senderUserId: sender?.id ?? note.authorId,
+    tracksRead: Boolean(sender) && sender.id !== request.userId && isStaff(sender),
+    recipientIds: [...recipientIds],
+    addresses: [...addresses],
+  });
+
+  return { sent: true };
 };
