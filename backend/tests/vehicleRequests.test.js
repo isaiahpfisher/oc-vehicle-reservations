@@ -995,5 +995,38 @@ describe("Feature 24 — Demo Feedback", () => {
 
       expect(await started.reload()).toMatchObject({ status: "reserved", purpose: "Away game" });
     });
+
+    it("API lists trips I drive with my own", async () => {
+      const requester = await signIn();
+      const dana = await signInDana();
+      /** A trip Sam drives instead of Dana. */
+      const samDrives = async (userId) => {
+        const saved = await trip(userId, { startAt: hoursFromNow(24) });
+        await db.vehicleRequestDriver.destroy({ where: { vehicleRequestId: saved.id } });
+        await db.vehicleRequestDriver.create({ vehicleRequestId: saved.id, driverId: fx.sam.id });
+        return saved;
+      };
+      const made = await samDrives(dana.userId);
+      const driven = await trip(requester.userId, { startAt: hoursFromNow(48) });
+      const other = await samDrives(requester.userId);
+      // Made and driven by Dana: listed once.
+      const both = await trip(dana.userId, { startAt: hoursFromNow(72) });
+
+      const response = await request(app).get("/api/me/requests").set(dana.headers);
+
+      expect(response.status).toBe(200);
+      const rows = Object.fromEntries(response.body.map((row) => [row.id, row]));
+      expect(response.body.map(({ id }) => id).sort()).toEqual([made.id, driven.id, both.id].sort());
+      expect(rows[other.id]).toBeUndefined();
+      expect(rows[made.id].isDriver).toBe(false);
+      expect(rows[driven.id].isDriver).toBe(true);
+      expect(rows[both.id].isDriver).toBe(true);
+      expect(rows[driven.id].drivers[0]).not.toHaveProperty("userId");
+
+      // The requester doesn't get Dana's own trips.
+      const requesterRows = await request(app).get("/api/me/requests").set(requester.headers);
+      expect(requesterRows.body.map(({ id }) => id).sort()).toEqual([driven.id, other.id].sort());
+      expect(requesterRows.body.every(({ isDriver }) => isDriver === false)).toBe(true);
+    });
   });
 });

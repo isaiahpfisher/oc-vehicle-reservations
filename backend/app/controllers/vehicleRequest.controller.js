@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import db from "../models/index.js";
 import logger from "../config/logger.js";
 import { parseId, requiredInt, requiredText } from "../helpers/fields.js";
@@ -351,14 +352,21 @@ exports.findAll = async (req, res) => {
 
 exports.findMine = async (req, res) => {
   try {
+    // Feature 24 (FR-007): the trips I drive are listed with the ones I made.
+    const driven = await db.vehicleRequestDriver.findAll({
+      attributes: ["vehicleRequestId"],
+      include: [{ model: db.driver, as: "driver", attributes: [], where: { userId: req.user.id } }],
+    });
     const requests = await db.vehicleRequest.findAll({
-      where: { userId: req.user.id },
+      where: { [Op.or]: [{ userId: req.user.id }, { id: driven.map(({ vehicleRequestId }) => vehicleRequestId) }] },
       include: requestInclude(),
       order: listOrder,
     });
 
     const notes = await noteCountsFor(req.user, "vehicleRequestId", requests.map(({ id }) => id));
-    return res.send(requests.map((request) => ({ ...toRequestResponse(request), ...notes(request.id) })));
+    return res.send(
+      requests.map((request) => ({ ...toRequestResponse(request), isDriver: isTripDriver(req.user, request), ...notes(request.id) })),
+    );
   } catch (err) {
     return sendError(res, err, "Failed to fetch vehicle requests.");
   }

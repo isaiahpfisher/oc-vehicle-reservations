@@ -122,6 +122,7 @@
 - **FR-004**: The driver picker on a request lists only drivers whose license is valid through the trip's end date.
 - **FR-005**: `npm run seed -- --demo` seeds a demo dataset in place of the development one. It has realistic OC areas, people, vehicles, places, and trips around the day it runs, and few vehicle problems. The team's accounts get demo roles: `isaiah.fisher@eagles.oc.edu` admin, `j.walraven@eagles.oc.edu` area admin for Athletics, `lana.n.cutter@eagles.oc.edu` maintenance, `connor.giese@eagles.oc.edu` requester with an approved driver record, and `kathryn.murphy@eagles.oc.edu` requester. `--keep` and `--google` work the same way. The development seed (Feature 3 FR-016) is unchanged.
 - **FR-006**: Changes Feature 3 FR-017: Google sign-in in development gives a `TEAM_ADMINS` email the `admin` role only when the account has no roles, so a role from the demo seed or an admin stays.
+- **FR-007**: Changes Feature 8 FR-002: My Requests (`GET /api/me/requests`) also lists trips where the signed-in user is a linked driver. Each row has `isDriver`. A trip I drive but didn't request shows a **Driving** chip.
 
 ---
 
@@ -133,6 +134,7 @@
 
 - Default area deleted → user's `defaultAreaId` becomes null and the next new request starts blank
 - A driver's license expires on the trip's last day → listed
+- I made a trip and also drive it → listed once on My Requests, with no Driving chip
 - Demo data is relative to the day the seed runs. Seed it on the day of the demo (or the night before); a trip marked returned during one demo stays returned until the next seed
 
 ## Success Criteria
@@ -283,6 +285,20 @@ No new endpoints.
 - When I click Mark returned and confirm
 - Then the trip is returned and the row asks whether anything was wrong with a vehicle
 
+#### Scenario: API lists trips I drive with my own
+
+- Given I made one trip, I am a driver on a trip someone else made, and another trip has neither me nor my driver record
+- When I list my requests
+- Then I get the trip I made and the trip I drive, and the trip I drive has `isDriver` true
+- And I don't get the other trip
+
+#### Scenario: My Requests shows trips I drive
+
+- Given I am a driver on a trip someone else made, and I made a trip of my own
+- When I open My Requests
+- Then both trips are listed
+- And only the trip someone else made has a Driving chip
+
 ---
 
 ### US-24.6: Only pick drivers who can drive the trip
@@ -426,6 +442,8 @@ No new endpoints.
 | US-24.4 | Driver-user can't change other statuses or edit         | `backend/tests/vehicleRequests.test.js`  | `Driver-user can't change other statuses or edit`         |
 | US-24.4 | Mark returned, then report an issue                     | `frontend/tests/VehicleRequests.test.js` | `Mark returned, then report an issue`                     |
 | US-24.4 | My Requests lists trips to return                       | `frontend/tests/VehicleRequests.test.js` | `My Requests lists trips to return`                       |
+| US-24.4 | API lists trips I drive with my own                     | `backend/tests/vehicleRequests.test.js`  | `API lists trips I drive with my own`                     |
+| US-24.4 | My Requests shows trips I drive                         | `frontend/tests/VehicleRequests.test.js` | `My Requests shows trips I drive`                         |
 | US-24.6 | Driver picker hides drivers whose license is expired    | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
 | US-24.6 | Selectable drivers are limited to the trip's end date   | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
 | US-24.6 | Driver picker hides drivers whose license ends mid-trip | `frontend/tests/VehicleRequests.test.js` | `Driver picker hides drivers whose license ends mid-trip` |
@@ -444,7 +462,7 @@ No new endpoints.
 | US-24.11 | Demo fleet has few problems                            | `backend/tests/seedDemo.test.js`         | `Demo fleet has few problems`                            |
 | US-24.11 | Google sign-in keeps a team member's role              | `backend/tests/devLogin.test.js`         | `Google sign-in keeps a team member's role`              |
 
-Earlier features' tests that this feature changes get a comment naming the US-24 story: Feature 20's sign-up nav link and phone format, Feature 3's `PUT /api/users/:id` body and FR-017 team admin sign-in, and Feature 21's activity card (US-21.2).
+Earlier features' tests that this feature changes get a comment naming the US-24 story: Feature 20's sign-up nav link and phone format, Feature 3's `PUT /api/users/:id` body and FR-017 team admin sign-in, Feature 8's `GET /api/me/requests` (FR-002), and Feature 21's activity card (US-21.2).
 
 ---
 

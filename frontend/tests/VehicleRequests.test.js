@@ -1167,6 +1167,29 @@ describe("Feature 24 — Demo Feedback", () => {
       await settle();
       expect(byTest("trips-to-return")).toBeNull();
     });
+
+    it("My Requests shows trips I drive", async () => {
+      // Trip 3 is mine and I drive it too; trip 4 someone else made and I drive.
+      const mine = tripRequest({ id: 3, startAt: day(5), endAt: day(5), isDriver: true });
+      const driven = tripRequest({
+        id: 4,
+        userId: 99,
+        user: { id: 99, firstName: "Sam", lastName: "Other", email: "sam@example.com" },
+        startAt: day(6),
+        endAt: day(6),
+        destinations: [okc],
+        isDriver: true,
+      });
+      requestServices.getMyRequests.mockResolvedValue({ data: [mine, driven] });
+      await mountAppAt("/");
+
+      await waitFor(() => expect(document.body.textContent).toContain("Trip to Paycom Center"));
+      const rowOf = (text) => [...document.querySelectorAll("tbody tr")].find((row) => row.textContent.includes(text));
+      expect(rowOf("Trip to BOK Center")).toBeDefined();
+      expect(rowOf("Trip to BOK Center").querySelector('[data-test="driving"]')).toBeNull();
+      expect(rowOf("Trip to Paycom Center").querySelector('[data-test="driving"]').textContent).toContain("Driving");
+      expect(document.querySelectorAll('[data-test="driving"]')).toHaveLength(1);
+    });
   });
 
   describe("US-24.6 — Only pick drivers who can drive the trip", () => {

@@ -7,6 +7,7 @@ import ListState from "../common/ListState.vue";
 import ProblemList from "../vehicles/ProblemList.vue";
 import { groupProblems } from "../../models/vehicles.js";
 import RequestStatusChip from "./RequestStatusChip.vue";
+import { useAuthStore } from "../../stores/auth.js";
 import {
   NEEDS_ACTION_STATUSES,
   STATUSES,
@@ -151,6 +152,10 @@ const headers = computed(() => [
     : { title: "Area", key: "area", value: (request) => request.area?.name ?? "" },
   { title: "People", key: "numberOfPeople" },
 ]);
+
+// Feature 24 (FR-007): My Requests also lists trips I drive; mark the ones someone else made.
+const auth = useAuthStore();
+const drivingOnly = (request) => request.isDriver && request.userId !== auth.user?.userId;
 
 const sortBy = ref([{ key: "dates", order: "asc" }]);
 const page = ref(1);
@@ -399,6 +404,9 @@ const moveCalendar = (direction) => {
                   <div class="trip-route d-block text-truncate text-body-medium text-medium-emphasis" :title="item.purpose">
                     {{ item.purpose }}
                   </div>
+                  <v-chip v-if="drivingOnly(item)" size="x-small" variant="tonal" color="primary" class="flex-shrink-0" label data-test="driving">
+                    Driving
+                  </v-chip>
                   <NoteCount :record="item" class="flex-shrink-0" />
                 </div>
               </div>

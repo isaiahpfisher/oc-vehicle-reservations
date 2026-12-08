@@ -517,7 +517,7 @@ Success body: `{ "id", "vehicleRequestId", "issueReportId", "maintenanceNeedId",
 
 | Method | Endpoint | Auth | Success |
 | ------ | -------- | ---- | ------- |
-| `GET` | `/api/me/requests` | Bearer | `200` array of the signed-in user's requests |
+| `GET` | `/api/me/requests` | Bearer | `200` array of the signed-in user's requests and the requests they are a linked driver on (Feature 24, FR-007). Each row adds `isDriver`. |
 | `GET` | `/api/requests` | `authenticateAreaAdmin` | `200` all requests (admin) or those in managed areas (area admin). Each includes `vehicleProblems` (Feature 18, below). |
 | `POST` | `/api/requests` | Bearer | `201` with the created request, owned by the signed-in user |
 | `GET` | `/api/requests/:requestId` | Bearer | `200` if the user owns it, manages its area, or is linked to one of its drivers (Feature 24); `isDriver` is `true` for that last case. A manager also receives `vehicleProblems` and `driverProblems` (Feature 18); the requester does not. `POST` and `PUT` responses follow the same rule. |
