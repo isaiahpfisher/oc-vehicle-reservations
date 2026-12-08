@@ -1,6 +1,8 @@
 /**
  * Feature 3 — User Role Management
  * Spec: features/feature-3-user-role-management.md
+ * Feature 24 — Demo Feedback (US-24.2 default area, US-24.7 no activity card, US-24.9 add a driver)
+ * Spec: features/feature-24-demo.md
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
@@ -20,14 +22,15 @@ vi.mock("../src/services/services.js", () => ({
 }));
 
 vi.mock("../src/services/userServices.js", () => ({
-  default: { getUsers: vi.fn(), getUser: vi.fn(), updateUserRoles: vi.fn(), deleteUser: vi.fn() },
+  default: { getUsers: vi.fn(), getUser: vi.fn(), updateUserRoles: vi.fn(), updateUserDefaultArea: vi.fn(), deleteUser: vi.fn() },
 }));
 
 vi.mock("../src/services/areaServices.js", () => ({
   default: { getAreas: vi.fn() },
 }));
 
-// UI/UX backlog #13: the activity tabs load the user's trips, issue reports, and maintenance needs.
+// Feature 24 (US-24.7): the page no longer loads the user's trips, issue reports, or maintenance needs; the mocks let
+// "User page has no activity card" check that.
 vi.mock("../src/services/requestServices.js", () => ({
   default: { getRequests: vi.fn(() => Promise.resolve({ data: [] })), getMyRequests: vi.fn(() => Promise.resolve({ data: [] })) },
 }));
@@ -148,7 +151,8 @@ describe("Feature 3 — User Role Management UI", () => {
 
       // Breadcrumbs back to Users; name and email are display only.
       expect(document.body.querySelector(".v-breadcrumbs").textContent).toContain("Users");
-      expect(wrapper.findAllComponents({ name: "VTextField" })).toHaveLength(0);
+      // Feature 24 (US-24.2): the Default area select renders a text field of its own.
+      expect(wrapper.findAllComponents({ name: "VTextField" }).filter((f) => f.props("label") !== "Default area")).toHaveLength(0);
     });
 
     it("Role options", async () => {
@@ -218,65 +222,7 @@ describe("Feature 3 — User Role Management UI", () => {
       expect(router.currentRoute.value.name).toBe("userDetails");
     });
 
-    // UI/UX backlog #13: the "Coming soon" tabs now list the user's trips, issue reports, and maintenance needs.
-    it("Activity tabs list the user's requests, issue reports, and maintenance needs", async () => {
-      requestServices.getRequests.mockResolvedValueOnce({
-        data: [
-          {
-            id: 7,
-            userId: jane.id,
-            status: "reserved",
-            allDay: true,
-            startAt: "2030-12-18",
-            endAt: "2030-12-19",
-            area: athletics,
-            destinations: [{ name: "BOK Center" }],
-          },
-          { id: 8, userId: bob.id, status: "pending", allDay: true, startAt: "2030-12-18", endAt: "2030-12-19", destinations: [] },
-        ],
-      });
-      issueReportServices.getIssueReports.mockResolvedValueOnce({
-        data: [
-          { id: 4, authorId: 99, assigneeId: jane.id, type: "dirty", status: "pending", description: "Mud on the seats", createdAt },
-          { id: 5, authorId: 99, assigneeId: null, type: "dirty", status: "pending", description: "Not Jane's", createdAt },
-        ],
-      });
-      maintenanceNeedServices.getMaintenanceNeeds.mockResolvedValueOnce({
-        data: [{ id: 3, title: "Brake noise", assigneeId: jane.id, authorId: 1, priority: "High", status: "Open", createdAt }],
-      });
-      await openDetails(jane);
-      const tabTitles = () => [...document.body.querySelectorAll(".v-tab")].map((el) => el.textContent.replace(/\s+/g, " ").trim());
-
-      await waitFor(() => expect(tabTitles()).toEqual(["Requests 1", "Issue reports 1", "Maintenance 1"]));
-      // Feature 21, US-21.2: each request links to its page.
-      await waitFor(() =>
-        expect(
-          [...document.body.querySelectorAll(".v-window-item--active a")].some(
-            (link) => link.getAttribute("href") === "/requests/7" && link.textContent.includes("Trip to BOK Center"),
-          ),
-        ).toBe(true),
-      );
-      for (const [title, text, other] of [
-        ["Requests 1", "Trip to BOK Center", "Trip with no destinations"],
-        ["Issue reports 1", "Mud on the seats", "Not Jane's"],
-        ["Maintenance 1", "Brake noise", null],
-      ]) {
-        [...document.body.querySelectorAll(".v-tab")].find((el) => el.textContent.replace(/\s+/g, " ").trim() === title).click();
-        await settle();
-        await waitFor(() => {
-          const active = document.body.querySelector(".v-window-item--active");
-          expect(active.textContent).toContain(text);
-          expect(active.textContent).not.toContain("Coming soon");
-          if (other) expect(active.textContent).not.toContain(other);
-        });
-      }
-
-      // Feature 7 (US-7.2) replaced the Driver card's placeholder; see "Linked driver shown on user details" below.
-      wrapper.unmount();
-      await router.push("/");
-      await openDetails(bob);
-      expect(tabTitles()).toEqual(["Requests", "Issue reports"]);
-    });
+    // Feature 24 (US-24.7) removed the activity tabs (UI/UX backlog #13); see "User page has no activity card" below.
 
     it("explains where Area Admin options come from when no areas exist", async () => {
       const hint = "Area Admin roles appear here once areas are created.";
@@ -376,6 +322,73 @@ describe("Feature 7 — Driver Management UI", () => {
 
       expect(driverCard().textContent).toContain("No linked driver.");
       expect(driverCard().textContent).not.toContain("Coming soon");
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.2 — Start a request in my usual area", () => {
+    it("Admin sets a user's default area", async () => {
+      userServices.updateUserDefaultArea.mockImplementation(async (id, defaultAreaId) => ({
+        data: { ...users.find((user) => user.id === id), defaultAreaId },
+      }));
+      await openDetails(jane);
+
+      const select = await waitFor(() => {
+        const match = wrapper.findAllComponents({ name: "VSelect" }).find((c) => c.props("label") === "Default area");
+        expect(match).toBeDefined();
+        return match;
+      });
+      expect(select.props("modelValue")).toBeNull();
+      const save = () => document.body.querySelector('[data-test="save-default-area"]');
+      expect(save().disabled).toBe(true);
+
+      select.vm.$emit("update:modelValue", athletics.id);
+      await settle();
+      save().click();
+      await settle();
+
+      expect(userServices.updateUserDefaultArea).toHaveBeenCalledWith(jane.id, athletics.id);
+      expect(userServices.updateUserRoles).not.toHaveBeenCalled();
+      await waitFor(() => expect(document.body.textContent).toContain("Default area saved."));
+      expect(select.props("modelValue")).toBe(athletics.id);
+      expect(save().disabled).toBe(true);
+    });
+  });
+
+  describe("US-24.7 — Simpler profile and user pages", () => {
+    it("User page has no activity card", async () => {
+      await openDetails(jane);
+
+      await waitFor(() => expect(document.body.textContent).toContain("Jane Smith"));
+      expect(document.body.querySelectorAll(".v-tab")).toHaveLength(0);
+      expect(document.body.textContent).not.toMatch(/Upcoming trips|Open issue reports/);
+      expect(requestServices.getRequests).not.toHaveBeenCalled();
+      expect(issueReportServices.getIssueReports).not.toHaveBeenCalled();
+      expect(maintenanceNeedServices.getMaintenanceNeeds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("US-24.9 — Add a driver from a user's page", () => {
+    it("Add driver pre-fills the user", async () => {
+      userServices.getUser.mockResolvedValue({ data: { ...bob, driver: null } });
+      await openDetails(bob);
+
+      const link = await waitFor(() => {
+        expect(document.body.querySelector('[data-test="add-driver"]')).not.toBeNull();
+        return document.body.querySelector('[data-test="add-driver"]');
+      });
+      expect(link.getAttribute("href")).toBe(`/drivers/new?userId=${bob.id}`);
+      wrapper.unmount();
+
+      // A user who already has a driver gets no link.
+      await router.push("/");
+      userServices.getUser.mockResolvedValue({
+        data: { ...jane, driver: { status: "approved", licenseState: "OK", licenseExpirationDate: "2030-01-01", phoneNumber: "405-555-1234" } },
+      });
+      await openDetails(jane);
+      await waitFor(() => expect(document.body.textContent).toContain("405-555-1234"));
+      expect(document.body.querySelector('[data-test="add-driver"]')).toBeNull();
     });
   });
 });

@@ -14,6 +14,11 @@ const userServices = {
     return apiClient.put(`users/${userId}`, { roles });
   },
 
+  /** Feature 24 (US-24.2): set or clear (`null`) the area a user's new requests start in. Admins only. */
+  updateUserDefaultArea(userId, defaultAreaId) {
+    return apiClient.put(`users/${userId}`, { defaultAreaId });
+  },
+
   deleteUser(userId) {
     return apiClient.delete(`users/${userId}`);
   },

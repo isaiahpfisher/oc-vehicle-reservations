@@ -5,6 +5,7 @@ erDiagram
     USER ||--o{ ROLE : " "
     USER |o--o| DRIVER : " "
     AREA |o--o{ ROLE : " "
+    AREA |o--o{ USER : " "
     AREA ||--o{ VEHICLE : " "
     USER ||--o{ VEHICLE_REQUEST : " "
     VEHICLE_TYPE ||--o{ VEHICLE : " "
@@ -41,6 +42,7 @@ erDiagram
       string first_name
       string last_name
       string email "unique"
+      int default_area_id FK "optional"
     }
 
     SESSION {

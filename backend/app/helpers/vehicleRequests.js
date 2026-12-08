@@ -11,8 +11,9 @@ export const requestInclude = () => [
   {
     model: db.vehicleRequestDriver,
     as: "requestDrivers",
-    // Feature 7, FR-015: license and phone stay on the admin screens. Feature 22 adds hasCDL.
-    include: [{ model: db.driver, as: "driver", attributes: ["id", "firstName", "lastName", "hasCDL"] }],
+    // Feature 7, FR-015: license and phone stay on the admin screens. Feature 22 adds hasCDL. userId is only read by
+    // the access check (Feature 24) and left out of responses.
+    include: [{ model: db.driver, as: "driver", attributes: ["id", "firstName", "lastName", "hasCDL", "userId"] }],
   },
   { model: db.vehicleRequestDestination, as: "stops", include: [{ model: db.destination, as: "destination" }] },
   {
@@ -38,7 +39,7 @@ export const toRequestResponse = (request) => {
     ...fields,
     startAt: shown(fields.startAt),
     endAt: shown(fields.endAt),
-    drivers: requestDrivers.map(({ driver }) => driver),
+    drivers: requestDrivers.map(({ driver: { userId, ...driver } }) => driver),
     destinations: [...stops].sort((a, b) => a.stopOrder - b.stopOrder).map(({ destination }) => destination),
     vehicles: requestVehicles.map(({ vehicle }) => vehicle),
   };

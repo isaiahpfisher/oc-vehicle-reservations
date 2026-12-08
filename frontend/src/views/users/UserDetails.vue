@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * Feature 24 (US-24.7): no activity card; the cards stack in one centered column, like the profile.
+ * (US-24.2): admins set the user's default area here.
+ */
 import { computed, watch } from "vue";
 import { useNoticeStore } from "../../stores/notice.js";
 import { useRouter } from "vue-router";
@@ -8,9 +12,8 @@ import { useDeleteUser } from "../../composables/useDeleteUser.js";
 import { useRequest } from "../../composables/useRequest.js";
 import { useAuthStore } from "../../stores/auth.js";
 import UserAccessCard from "../../components/users/UserAccessCard.vue";
-import UserActivity from "../../components/users/UserActivity.vue";
+import UserDefaultAreaCard from "../../components/users/UserDefaultAreaCard.vue";
 import PageShell from "../../components/layout/PageShell.vue";
-import DetailLayout from "../../components/layout/DetailLayout.vue";
 import DetailHeader from "../../components/layout/DetailHeader.vue";
 import SectionCard from "../../components/layout/SectionCard.vue";
 import { driverStatusLabel } from "../../models/drivers.js";
@@ -61,6 +64,11 @@ const onRolesSaved = (updated) => {
   if (isSelf.value) auth.setRoles(updated.roles);
 };
 
+const onDefaultAreaSaved = (updated) => {
+  user.value = { ...user.value, defaultAreaId: updated.defaultAreaId ?? null };
+  if (isSelf.value) auth.setDefaultAreaId(updated.defaultAreaId ?? null);
+};
+
 const confirmDeleteUser = useDeleteUser();
 
 const deleteUser = async () => {
@@ -74,64 +82,67 @@ watch(userId, (id) => Promise.all([loadUser(id), loadAreas()]), { immediate: tru
 </script>
 
 <template>
-  <PageShell :breadcrumbs :loading :error="loadError">
+  <PageShell :breadcrumbs :loading :error="loadError" :max-width="720" centered>
     <template #loading>
-      <DetailLayout>
-        <template #header>
-          <v-card><v-skeleton-loader type="list-item-avatar-three-line" /></v-card>
-        </template>
-        <template #aside>
-          <v-card><v-skeleton-loader type="article, actions" /></v-card>
-        </template>
-        <v-card><v-skeleton-loader type="heading, paragraph" /></v-card>
-      </DetailLayout>
+      <div class="d-flex flex-column ga-6">
+        <v-card><v-skeleton-loader type="list-item-avatar-three-line" /></v-card>
+        <v-card><v-skeleton-loader type="article, actions" /></v-card>
+      </div>
     </template>
 
-    <DetailLayout>
+    <div class="d-flex flex-column ga-6">
       <!-- Who this is (name and email come from Google, read-only) -->
-      <template #header>
-        <DetailHeader
-          :title="name"
-          :subtitle="user.email"
-          :meta="`Member since ${memberSince(user.createdAt)}`"
-          :initials="initials(user)"
-        >
-          <template #append>
-            <v-chip v-for="role in sortRolesForDisplay(user.roles)" :key="role.id" size="small" color="primary" variant="tonal">
-              {{ roleLabel(role) }}
-            </v-chip>
-            <v-chip v-if="!user.roles.length" size="small" variant="outlined">Requester</v-chip>
-          </template>
-        </DetailHeader>
-      </template>
+      <DetailHeader
+        :title="name"
+        :subtitle="user.email"
+        :meta="`Member since ${memberSince(user.createdAt)}`"
+        :initials="initials(user)"
+      >
+        <template #append>
+          <v-chip v-for="role in sortRolesForDisplay(user.roles)" :key="role.id" size="small" color="primary" variant="tonal">
+            {{ roleLabel(role) }}
+          </v-chip>
+          <v-chip v-if="!user.roles.length" size="small" variant="outlined">Requester</v-chip>
+        </template>
+      </DetailHeader>
 
       <!-- What they can do -->
-      <template #aside>
-        <UserAccessCard :user :areas :is-self="isSelf" @saved="onRolesSaved" />
+      <UserAccessCard :user :areas :is-self="isSelf" @saved="onRolesSaved" />
 
-        <SectionCard title="Driver">
-          <div v-if="user.driver" class="d-flex flex-column ga-2 text-body-medium">
-            <div v-for="row in driverRows" :key="row.label" class="d-flex justify-space-between ga-4">
-              <span class="text-medium-emphasis">{{ row.label }}</span>
-              <span>{{ row.value }}</span>
-            </div>
+      <UserDefaultAreaCard :user :areas @saved="onDefaultAreaSaved" />
+
+      <SectionCard title="Driver">
+        <div v-if="user.driver" class="d-flex flex-column ga-2 text-body-medium">
+          <div v-for="row in driverRows" :key="row.label" class="d-flex justify-space-between ga-4">
+            <span class="text-medium-emphasis">{{ row.label }}</span>
+            <span>{{ row.value }}</span>
           </div>
-          <div v-else class="text-body-medium text-medium-emphasis">No linked driver.</div>
-        </SectionCard>
-
-        <SectionCard
-          title="Account"
-          subtitle="Deleting removes this user's roles and sessions. Signing in with Google again creates a new account."
-        >
-          <v-btn color="error" variant="outlined" prepend-icon="mdi-delete-outline" :disabled="isSelf" @click="deleteUser">
-            Delete user
+        </div>
+        <div v-else class="text-body-medium text-medium-emphasis">No linked driver.</div>
+        <!-- Feature 24: add a driver already linked to this user. The page itself is admin-only. -->
+        <template v-if="!user.driver" #actions>
+          <v-btn
+            color="primary"
+            variant="outlined"
+            class="oc-cta"
+            prepend-icon="mdi-account-plus-outline"
+            :to="{ name: 'driverCreate', query: { userId: user.id } }"
+            data-test="add-driver"
+          >
+            Add driver
           </v-btn>
-          <div v-if="isSelf" class="text-body-small text-medium-emphasis mt-2">You cannot delete yourself.</div>
-        </SectionCard>
-      </template>
+        </template>
+      </SectionCard>
 
-      <!-- What they've done (UI/UX backlog #13 replaced the "Coming soon" tabs) -->
-      <UserActivity :person="user" :self="isSelf" />
-    </DetailLayout>
+      <SectionCard
+        title="Account"
+        subtitle="Deleting removes this user's roles and sessions. Signing in with Google again creates a new account."
+      >
+        <v-btn color="error" variant="outlined" prepend-icon="mdi-delete-outline" :disabled="isSelf" @click="deleteUser">
+          Delete user
+        </v-btn>
+        <div v-if="isSelf" class="text-body-small text-medium-emphasis mt-2">You cannot delete yourself.</div>
+      </SectionCard>
+    </div>
   </PageShell>
 </template>

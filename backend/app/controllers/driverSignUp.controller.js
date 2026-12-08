@@ -2,6 +2,7 @@ import db from "../models/index.js";
 import logger from "../config/logger.js";
 import { LICENSE_STATES } from "../models/driver.model.js";
 import { requiredText } from "../helpers/fields.js";
+import { normalizePhoneNumber } from "../helpers/phone.js";
 
 const exports = {};
 
@@ -9,6 +10,7 @@ const PHONE_TAKEN = "Phone number already taken.";
 const USER_TAKEN = "User is already linked to a driver.";
 const NO_DRIVER = "No driver record.";
 const PHONE_NUMBER = /^\d{3}-\d{3}-\d{4}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_FORMAT = "License expiration date must be in format 'yyyy-mm-dd'.";
 
 /** A body field by its camelCase name or its snake_case alias. */
@@ -32,7 +34,23 @@ const readPhoneNumber = (value) => {
     return { message: "Missing phone number." };
   }
 
-  return PHONE_NUMBER.test(text) ? { value: text } : { message: "Phone number must be in format 'xxx-xxx-xxxx'." };
+  // Feature 24: however it was typed, store it as xxx-xxx-xxxx.
+  const phone = normalizePhoneNumber(text);
+  return PHONE_NUMBER.test(phone) ? { value: phone } : { message: "Phone number must be in format 'xxx-xxx-xxxx'." };
+};
+
+/** Feature 24: where trip emails go. Trimmed and lowercased, with the same rules as the admin Driver form. */
+const readEmail = (value) => {
+  const text = requiredText(value);
+  if (text === null) {
+    return { message: "Missing email." };
+  }
+
+  if (text.length > 255) {
+    return { message: "Email too long." };
+  }
+
+  return EMAIL.test(text) ? { value: text.toLowerCase() } : { message: "Email must be a valid email address." };
 };
 
 const readLicenseState = (value) => {
@@ -67,6 +85,7 @@ const readExpirationDate = (value) => {
 const REQUIRED_FIELDS = [
   ["firstName", ["firstName", "first_name"], (value) => readName(value, "First name")],
   ["lastName", ["lastName", "last_name"], (value) => readName(value, "Last name")],
+  ["email", ["email"], readEmail],
   ["phoneNumber", ["phoneNumber", "phone_number"], readPhoneNumber],
   ["licenseState", ["licenseState", "license_state"], readLicenseState],
   ["licenseExpirationDate", ["licenseExpirationDate", "license_expiration_date"], readExpirationDate],
@@ -107,6 +126,7 @@ const toDriverResponse = (driver) => ({
   userId: driver.userId,
   firstName: driver.firstName,
   lastName: driver.lastName,
+  email: driver.email,
   phoneNumber: driver.phoneNumber,
   licenseState: driver.licenseState,
   licenseExpirationDate: driver.licenseExpirationDate,

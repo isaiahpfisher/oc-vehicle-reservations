@@ -6,8 +6,9 @@ const driverServices = {
   },
 
   /** Feature 7, FR-015: approved drivers with a current license, by name. Any signed-in user (the request form). */
-  getSelectableDrivers() {
-    return apiClient.get("drivers/selectable");
+  /** Feature 24 (US-24.6): with `through` (yyyy-mm-dd), only drivers whose license lasts until that day. */
+  getSelectableDrivers(through = null) {
+    return apiClient.get("drivers/selectable", { params: through ? { through } : {} });
   },
 
   getDriver(driverId) {

@@ -104,8 +104,8 @@ const router = createRouter({
     {
       path: "/driver-sign-up",
       name: "driverSignUp",
+      // Feature 24 (US-24.8): no meta.nav; reached from the profile's Driver card, not the sidebar.
       component: () => import("./views/DriverSignUp.vue"),
-      meta: { nav: "Driver sign-up", navGroup: "Trips", icon: "mdi-account-plus-outline" },
     },
     {
       path: "/destinations",
@@ -301,6 +301,8 @@ const refreshRoles = async (auth) => {
   try {
     const { data } = await userServices.getUser(auth.user.userId);
     auth.setRoles(data?.roles ?? []);
+    // Feature 24 (US-24.2): an admin may have changed the default area since sign-in.
+    auth.setDefaultAreaId(data?.defaultAreaId ?? null);
   } catch (error) {
     if (error.response?.status === 401) {
       auth.signOut();

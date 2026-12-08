@@ -22,7 +22,7 @@ const save = (user) => {
 };
 
 /**
- * The signed-in user: the login response `{ userId, email, firstName, lastName, roles, token }`, or `null`.
+ * The signed-in user: the login response `{ userId, email, firstName, lastName, defaultAreaId, roles, token }`, or `null`.
  * Loaded from localStorage when the app starts and written back on every change.
  * Role checks live in `useRoles()`, which reads `roles` from here.
  */
@@ -52,5 +52,12 @@ export const useAuthStore = defineStore("auth", () => {
     }
   };
 
-  return { user, isSignedIn, token, roles, signIn, signOut, setRoles };
+  /** Feature 24 (US-24.2): replace the default area new requests start in (page-load refresh). */
+  const setDefaultAreaId = (areaId) => {
+    if (user.value) {
+      user.value = { ...user.value, defaultAreaId: areaId ?? null };
+    }
+  };
+
+  return { user, isSignedIn, token, roles, signIn, signOut, setRoles, setDefaultAreaId };
 });

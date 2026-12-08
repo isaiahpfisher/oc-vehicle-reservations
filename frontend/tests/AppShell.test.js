@@ -77,12 +77,11 @@ describe("App shell (ui-style-system.mdc)", () => {
     // Feature 11 adds Maintenance Needs in Fleet, after Service Types.
     // Feature 15 added Vehicle Type Instructions after Vehicle Types; UI/UX backlog #9 moved them into each type's page.
     // UI/UX backlog #38: the lists that configure the fleet moved from Fleet into a Setup section.
-    // Feature 20 adds Driver sign-up in Trips, after Drivers, for every signed-in user.
+    // Feature 20 added Driver sign-up in Trips; Feature 24 (US-24.8) moved it to the profile.
     const mainNav = content.querySelector('[aria-label="Main navigation"]');
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
       "Requests",
       "Drivers",
-      "Driver sign-up",
       "Destinations",
       "Vehicles",
       "Issue Reports",
@@ -110,15 +109,14 @@ describe("App shell (ui-style-system.mdc)", () => {
     await openApp("/");
 
     const mainNav = drawer().querySelector('[aria-label="Main navigation"]');
-    // Feature 20 (US-20.1): Driver sign-up has no role list, so maintenance sees it under Trips.
     // UI/UX backlog #28: a user whose only role is maintenance doesn't get Issue Reports.
+    // Feature 24 (US-24.8): with Driver sign-up gone from the sidebar, maintenance has no Trips pages.
     expect([...mainNav.querySelectorAll("a")].map((a) => a.textContent.trim())).toEqual([
-      "Driver sign-up",
       "Vehicles",
       "Maintenance Needs",
       "Service Types",
     ]);
-    expect(sectionTitles(mainNav)).toEqual(["Trips", "Fleet", "Setup"]);
+    expect(sectionTitles(mainNav)).toEqual(["Fleet", "Setup"]);
   });
 
   // UI/UX backlog #28: another role brings Issue Reports back.
@@ -222,8 +220,8 @@ describe("App shell (ui-style-system.mdc)", () => {
     // Collapsed links name their page in a tooltip; expanded, the label shows, so tooltips stay off.
     const tooltips = () =>
       wrapper.findComponent({ name: "VNavigationDrawer" }).findAllComponents({ name: "VTooltip" }).map((tooltip) => tooltip.props());
+    // Feature 24 (US-24.8): Driver sign-up is no longer in the sidebar.
     expect(tooltips().map(({ text, disabled }) => [text, disabled])).toEqual([
-      ["Driver sign-up", false],
       ["Vehicles", false],
       ["Maintenance Needs", false],
       ["Service Types", false],
@@ -298,5 +296,26 @@ describe("App shell (ui-style-system.mdc)", () => {
     await navigation;
     await settle();
     expect(appBar()).not.toBeNull();
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.8 — Sign up to drive from my profile", () => {
+    it("Sign-up is not in the sidebar", async () => {
+      for (const roles of [[], [{ id: 1, role: "admin", areaId: null, area: null }]]) {
+        signIn(roles);
+        await openApp("/");
+
+        // Requesters get the MenuBar instead of the Sidebar; neither links to sign-up.
+        const links = [...document.body.querySelectorAll("a")].map((a) => a.textContent.trim());
+        expect(links).toContain("My Requests");
+        expect(links).not.toContain("Driver sign-up");
+        expect(document.body.querySelector('a[href="/driver-sign-up"]')).toBeNull();
+
+        wrapper.unmount();
+        wrapper = undefined;
+        document.body.innerHTML = "";
+      }
+    });
   });
 });

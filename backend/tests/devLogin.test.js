@@ -50,6 +50,7 @@ describe("Feature 3 — User Role Management API", () => {
       expect(response.body).toEqual({
         userId: maintenance.body.userId,
         email: "maintenance@oc.edu",
+        defaultAreaId: null, // Feature 24 (US-24.2): the login payload carries the default area.
         firstName: "Jane",
         lastName: "Doe",
         roles: [{ id: expect.any(Number), role: "maintenance", areaId: null, area: null }],
@@ -120,7 +121,7 @@ describe("Feature 3 — User Role Management API", () => {
       expect(first.status).toBe(200);
       expect(rolesOf(first)).toEqual(["admin"]);
 
-      // An existing account without the role gets it back, once.
+      // An existing account with no roles gets it back, once. (Feature 24 FR-006: only with no roles.)
       await db.role.destroy({ where: { userId: first.body.userId } });
       expect(rolesOf(await googleLogin("isaiah.fisher@eagles.oc.edu"))).toEqual(["admin"]);
       expect(rolesOf(await googleLogin("isaiah.fisher@eagles.oc.edu"))).toEqual(["admin"]);
@@ -128,6 +129,16 @@ describe("Feature 3 — User Role Management API", () => {
 
       // Anyone else signs in with no roles.
       expect(rolesOf(await googleLogin("someone.else@eagles.oc.edu"))).toEqual([]);
+    });
+
+    // Feature 24 (US-24.11, FR-006): a team member who already has a role keeps it, so the demo seed's roles stick.
+    it("Google sign-in keeps a team member's role", async () => {
+      await createUserWithRoles(["maintenance"], { email: "lana.n.cutter@eagles.oc.edu" });
+
+      const response = await googleLogin("lana.n.cutter@eagles.oc.edu");
+
+      expect(response.status).toBe(200);
+      expect(rolesOf(response)).toEqual(["maintenance"]);
     });
 
     // FR-017

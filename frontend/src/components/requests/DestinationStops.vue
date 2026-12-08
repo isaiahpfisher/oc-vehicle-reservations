@@ -190,7 +190,7 @@ const remove = (index) => {
 
 .route-marker--campus {
   background: rgb(var(--v-theme-surface-variant));
-  color: rgb(var(--v-theme-secondary));
+  color: rgb(var(--v-theme-on-surface-variant)); /* Feature 24: secondary is under 7:1 on surface-variant */
 }
 
 .route-marker--stop {

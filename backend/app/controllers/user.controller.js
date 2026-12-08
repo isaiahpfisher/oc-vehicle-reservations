@@ -8,6 +8,18 @@ import { listText } from "../helpers/text.js";
 
 const exports = {};
 
+/** A body `defaultAreaId`: `null` clears it, an existing area's id sets it, anything else is `undefined` (invalid). */
+const parseDefaultArea = async (value) => {
+  if (value === null) {
+    return null;
+  }
+  const areaId = requiredInt(value);
+  if (areaId === null || !(await db.area.count({ where: { id: areaId } }))) {
+    return undefined;
+  }
+  return areaId;
+};
+
 const notFound = (res, userId) => res.status(404).send({ message: `User with id=${userId} not found.` });
 
 /** `:id` as an integer, or `null` after sending a 400. */
@@ -47,7 +59,7 @@ const parseRoles = async (roles) => {
 exports.findAll = async (req, res) => {
   try {
     const users = await db.user.findAll({
-      attributes: ["id", "firstName", "lastName", "email", "createdAt"],
+      attributes: ["id", "firstName", "lastName", "email", "createdAt", "defaultAreaId"],
       include: rolesInclude(),
       order: [
         ["lastName", "ASC"],
@@ -94,22 +106,47 @@ exports.update = async (req, res) => {
       return notFound(res, userId);
     }
 
-    const { rows, error } = await parseRoles(req.body?.roles);
-    if (error) {
-      return res.status(400).send({ message: error });
+    // Feature 24 (FR-001): the body may change roles, the default area, or both; a field left out is unchanged.
+    const body = req.body ?? {};
+    const changesRoles = Object.hasOwn(body, "roles");
+    const changesDefaultArea = Object.hasOwn(body, "defaultAreaId");
+    if (!changesRoles && !changesDefaultArea) {
+      return res.status(400).send({ message: "Nothing to update." });
     }
 
-    if (userId === req.user.id && !rows.some(({ role }) => role === "admin")) {
-      return res.status(400).send({ message: "You cannot remove your own admin role." });
+    let rows = null;
+    if (changesRoles) {
+      const parsed = await parseRoles(body.roles);
+      if (parsed.error) {
+        return res.status(400).send({ message: parsed.error });
+      }
+      rows = parsed.rows;
+
+      if (userId === req.user.id && !rows.some(({ role }) => role === "admin")) {
+        return res.status(400).send({ message: "You cannot remove your own admin role." });
+      }
     }
 
-    // Name and email come from Google (Feature 1 FR-006); only roles change here.
+    let defaultAreaId;
+    if (changesDefaultArea) {
+      defaultAreaId = await parseDefaultArea(body.defaultAreaId);
+      if (defaultAreaId === undefined) {
+        return res.status(400).send({ message: "Invalid default area." });
+      }
+    }
+
+    // Name and email come from Google (Feature 1 FR-006); only roles and the default area change here.
     await db.sequelize.transaction(async (transaction) => {
-      await db.role.destroy({ where: { userId }, transaction });
-      await db.role.bulkCreate(
-        rows.map((row) => ({ ...row, userId })),
-        { transaction },
-      );
+      if (rows) {
+        await db.role.destroy({ where: { userId }, transaction });
+        await db.role.bulkCreate(
+          rows.map((row) => ({ ...row, userId })),
+          { transaction },
+        );
+      }
+      if (changesDefaultArea) {
+        await user.update({ defaultAreaId }, { transaction });
+      }
     });
 
     await user.reload({ include: rolesInclude() });

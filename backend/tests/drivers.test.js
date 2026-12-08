@@ -1,6 +1,9 @@
 /**
  * Feature 7 — Driver Management
  * Spec: features/feature-7-drivers.md
+ *
+ * Feature 24 — Demo Feedback (US-24.6): selectable drivers can be limited to a trip's last day.
+ * Spec: features/feature-24-demo.md
  */
 import request from "supertest";
 import app from "../server.js";
@@ -620,6 +623,38 @@ describe("Feature 22 — CDLs", () => {
         { id: expect.any(Number), firstName: "Ada", lastName: "Able", hasCDL: true },
         { id: expect.any(Number), firstName: "Bea", lastName: "Bell", hasCDL: false },
       ]);
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.6 — Only pick drivers who can drive the trip", () => {
+    const selectable = (headers, query = "") => request(app).get(`/api/drivers/selectable${query}`).set(headers);
+
+    it("Selectable drivers are limited to the trip's end date", async () => {
+      const admin = await signInAdmin();
+      const { body: requester } = await registerUser({ email: "req@oc.edu" });
+      const headers = bearer(requester.token);
+      for (const [lastName, days] of [["Expired", -1], ["Early", 8], ["LastDay", 10], ["Later", 200]]) {
+        await postDriver(admin, validBody({ lastName, status: "approved", licenseExpirationDate: dateString(days) }));
+      }
+      const names = (response) => response.body.map(({ lastName }) => lastName);
+
+      // A trip ending in 10 days: a license expiring on that day still covers it.
+      const trip = await selectable(headers, `?through=${dateString(10)}`);
+      expect(trip.status).toBe(200);
+      expect(names(trip)).toEqual(["LastDay", "Later"]);
+      expect(trip.body[0]).toEqual({ id: expect.any(Number), firstName: "John", lastName: "LastDay", hasCDL: false });
+
+      // Without a date, or with one already past, expired licenses are still the only ones left out.
+      expect(names(await selectable(headers))).toEqual(["Early", "LastDay", "Later"]);
+      expect(names(await selectable(headers, `?through=${dateString(-30)}`))).toEqual(["Early", "LastDay", "Later"]);
+
+      for (const bad of ["12-12-2026", "2026-02-30", "soon", ""]) {
+        const response = await selectable(headers, `?through=${bad}`);
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message: "Invalid date." });
+      }
     });
   });
 });

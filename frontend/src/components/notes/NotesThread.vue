@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
   gap: 6px;
   margin-top: 2px;
   font-size: 0.75rem;
-  color: rgba(var(--v-theme-on-surface), 0.65);
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)); /* Feature 24: AAA */
 }
 
 .note__time {
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   flex: 1 1 200px;
-  color: rgba(var(--v-theme-on-surface), 0.7);
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)); /* Feature 24: AAA */
 }
 
 .notes-panel--staff .notes-composer__hint {
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
 }
 
 .notes-composer__keys {
-  color: rgba(var(--v-theme-on-surface), 0.6);
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)); /* Feature 24: AAA */
 }
 
 kbd {

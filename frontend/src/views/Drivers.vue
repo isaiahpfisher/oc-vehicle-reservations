@@ -108,7 +108,8 @@ onMounted(getDrivers);
         @click="renewalsOnly = !renewalsOnly"
       >
         Licenses to renew
-        <v-badge v-if="renewalCount" :content="renewalCount" :color="renewalsOnly ? 'surface' : 'error'" inline />
+        <!-- Feature 24: a primary count, like the other list toggles. -->
+        <v-badge v-if="renewalCount" :content="renewalCount" :color="renewalsOnly ? 'surface' : 'primary'" inline />
       </v-btn>
     </div>
 

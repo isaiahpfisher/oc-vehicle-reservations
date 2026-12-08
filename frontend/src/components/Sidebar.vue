@@ -157,7 +157,7 @@ watch(() => route.fullPath, navCounts.refresh);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(var(--v-theme-on-primary), 0.7);
+  color: rgba(var(--v-theme-on-primary), 0.85); /* Feature 24: 7:1 on primary */
 }
 
 .app-sidebar__toggle {

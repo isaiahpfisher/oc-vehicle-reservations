@@ -120,6 +120,55 @@ watch(
   text-decoration: underline;
 }
 
+/* Status accents (Feature 24, FR-003): at WCAG AAA the status colors are dark, so tonal chips and alerts keep a brighter
+   tint, icon, and edge (`<color>-accent` in plugins/vuetify.js) and use near-black text. Vuetify marks a tonal component's
+   color with `text-<color>` and tints its underlay from currentColor, so both are replaced here. */
+.text-secondary { --oc-accent: var(--v-theme-secondary-accent); }
+.text-outline { --oc-accent: var(--v-theme-outline-accent); }
+.text-error { --oc-accent: var(--v-theme-error-accent); }
+.text-success { --oc-accent: var(--v-theme-success-accent); }
+.text-warning { --oc-accent: var(--v-theme-warning-accent); }
+.text-info { --oc-accent: var(--v-theme-info-accent); }
+
+:is(.v-chip--variant-tonal, .v-alert--variant-tonal):is(
+    .text-secondary,
+    .text-outline,
+    .text-error,
+    .text-success,
+    .text-warning,
+    .text-info
+  ) {
+  color: rgb(var(--v-theme-on-surface)) !important;
+}
+
+:is(.v-chip--variant-tonal, .v-alert--variant-tonal):is(
+    .text-secondary,
+    .text-outline,
+    .text-error,
+    .text-success,
+    .text-warning,
+    .text-info
+  )
+  > :is(.v-chip__underlay, .v-alert__underlay) {
+  background: rgb(var(--oc-accent));
+}
+
+:is(.v-chip--variant-tonal, .v-alert--variant-tonal):is(
+    .text-secondary,
+    .text-outline,
+    .text-error,
+    .text-success,
+    .text-warning,
+    .text-info
+  )
+  :is(.v-chip__prepend, .v-chip__append, .v-alert__prepend) .v-icon {
+  color: rgb(var(--oc-accent));
+}
+
+.v-alert--variant-tonal:is(.text-secondary, .text-outline, .text-error, .text-success, .text-warning, .text-info) {
+  border-inline-start: 4px solid rgb(var(--oc-accent));
+}
+
 .v-btn.oc-cta {
   font-size: 0.875rem !important;
   font-weight: 500;

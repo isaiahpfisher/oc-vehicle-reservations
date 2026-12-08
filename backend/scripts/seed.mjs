@@ -2,12 +2,13 @@
  * Development seed data: a small, hand-written campus that shows every screen, status, and warning in the app without
  * burying it in rows. Every record is here on purpose; see the README's seed section for where to look.
  *
- * Usage (from backend/): npm run seed [-- --keep you@eagles.oc.edu ...] [-- --google]
+ * Usage (from backend/): npm run seed [-- --keep you@eagles.oc.edu ...] [-- --google] [-- --demo]
  *
  * It replaces users, sessions, roles, areas, and every sample table. `--keep` keeps your account (and its non-area
  * roles and session). The project team (TEAM_ADMINS) is always seeded as admins, so they can sign in with Google
  * right after a seed. Dates are offsets from the day you seed, so the data always looks current. Request mileage comes
  * from the destinations' coordinates; `--google` uses Google Routes instead (one billed call per request).
+ * `--demo` seeds the demo dataset in demoData.mjs instead (Feature 24 US-24.11).
  */
 import path from "path";
 import { fileURLToPath } from "url";
@@ -15,50 +16,29 @@ import { Op } from "sequelize";
 import db from "../app/models/index.js";
 import { estimateMiles } from "../app/helpers/mileage.js";
 import { TEAM_ADMINS, isTeamAdmin } from "../app/config/teamAdmins.js";
-
-/* ------------------------------------------------------------------------------------------------------------------ */
-/* Dates                                                                                                               */
-/* ------------------------------------------------------------------------------------------------------------------ */
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const HOUR_MS = 60 * 60 * 1000;
-
-const pad = (value, length = 2) => String(value).padStart(length, "0");
-
-/** `YYYY-MM-DD` for `offset` days from today (local time). */
-const isoDay = (offset = 0) => {
-  const day = new Date();
-  day.setDate(day.getDate() + offset);
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-};
-
-/** Midnight `offset` days from today, or `hour` o'clock that day. All-day trips are stored at UTC midnight (Feature 8). */
-const tripDate = (offset, hour) => {
-  const day = new Date();
-  day.setDate(day.getDate() + offset);
-  if (hour !== undefined) {
-    day.setHours(hour, 0, 0, 0);
-    return day;
-  }
-  return new Date(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T00:00:00.000Z`);
-};
-
-/** `days` days and `hours` hours ago. */
-const ago = (days, hours = 0) => new Date(Date.now() - days * DAY_MS + hours * HOUR_MS);
+import {
+  DAY_MS,
+  ago,
+  areaAdmin,
+  buildHistory,
+  destinationsOf,
+  driver,
+  isoDay,
+  notesFrom,
+  person,
+  place,
+  tripDate,
+  tripMilesFor,
+  vehicle,
+  withPlates,
+} from "./seedKit.mjs";
+import { DEMO_DATA } from "./demoData.mjs";
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Areas and people (Features 2 and 3)                                                                                 */
 /* ------------------------------------------------------------------------------------------------------------------ */
 
 export const SEED_AREAS = ["Admissions", "Athletics", "Facilities", "Music", "Student Life", "Theatre"];
-
-const areaAdmin = (...areas) => areas.map((area) => ({ role: "area_admin", area }));
-const person = (firstName, lastName, roles = []) => ({
-  firstName,
-  lastName,
-  email: `${firstName}.${lastName}@oc.edu`.toLowerCase(),
-  roles,
-});
 
 /** One account per role, for the Developer sign-in form (password `password`). */
 const TEST_ACCOUNTS = [
@@ -217,41 +197,6 @@ export const SEED_VEHICLE_TYPE_INSTRUCTIONS = [
 /* Vehicles (Feature 5)                                                                                                */
 /* ------------------------------------------------------------------------------------------------------------------ */
 
-const VIN_CHARACTERS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
-
-/** A made-up 17-character VIN, the same every run. */
-const vinFor = (universityId) => {
-  let hash = [...universityId].reduce((sum, char) => (Math.imul(sum, 31) + char.charCodeAt(0)) >>> 0, 7);
-  const rest = Array.from({ length: 16 }, () => {
-    hash = (Math.imul(hash, 1103515245) + 12345) >>> 0;
-    return VIN_CHARACTERS[(hash >>> 16) % VIN_CHARACTERS.length];
-  });
-  return `1${rest.join("")}`;
-};
-
-/**
- * `[make, model, seats]`, the year, and the rest of the vehicle. Golf carts have a serial number and no plate.
- * Plates run through next year unless a scenario says otherwise.
- */
-const vehicle = (universityId, area, type, [make, model, passengerCapacity], year, color, extra = {}) => {
-  const golfCart = type === "Golf Cart";
-  return {
-    universityId,
-    area,
-    type,
-    make,
-    model,
-    year,
-    passengerCapacity,
-    color,
-    identifier: golfCart ? `SN-${universityId.replace("-", "")}-${(year * 7) % 100000}` : vinFor(universityId),
-    purchasedAt: `${year}-0${(year % 9) + 1}-15`,
-    licensePlateExpirationDate: golfCart ? null : isoDay(240 + (year % 5) * 30),
-    status: "active",
-    ...extra,
-  };
-};
-
 /**
  * 19 vehicles. Most are fine; these have a story (and history below to match):
  * - ATH-V01 is out of service (brakes) and reserved for a trip in 3 days.
@@ -289,23 +234,11 @@ const FLEET = [
 ];
 
 /** Plates in order (OC1037, OC1074, …), so no two match. Golf carts have none. */
-export const SEED_VEHICLES = FLEET.map((row, i) => ({ ...row, licensePlate: row.type === "Golf Cart" ? null : `OC${1000 + (i + 1) * 37}` }));
+export const SEED_VEHICLES = withPlates(FLEET);
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Drivers (Feature 7)                                                                                                 */
 /* ------------------------------------------------------------------------------------------------------------------ */
-
-/** `account` is the seeded user the driver is linked to; without one, the driver has a personal email. */
-const driver = (firstName, lastName, account, phoneNumber, licenseExpirationDate, status, licenseState = "OK") => ({
-  firstName,
-  lastName,
-  account,
-  email: account ?? `${firstName}.${lastName}@example.com`.toLowerCase(),
-  phoneNumber,
-  licenseState,
-  licenseExpirationDate,
-  status,
-});
 
 /** Every status, a license that expired, one that expires in 12 days, and two drivers without an account. */
 export const SEED_DRIVERS = [
@@ -327,33 +260,6 @@ export const SEED_DRIVERS = [
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Destinations (Feature 6)                                                                                            */
 /* ------------------------------------------------------------------------------------------------------------------ */
-
-/** Oklahoma Christian University, where every trip starts and ends. */
-const CAMPUS = { lat: 35.6411, lng: -97.4515 };
-/** Roads aren't straight: driving miles ≈ straight-line miles × this. */
-const ROAD_FACTOR = 1.25;
-
-const straightMiles = (a, b) => {
-  const toRadians = (degrees) => (degrees * Math.PI) / 180;
-  const dLat = toRadians(b.lat - a.lat);
-  const dLng = toRadians(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 3958.8 * Math.asin(Math.sqrt(h));
-};
-
-const legMiles = (a, b) => Math.round(straightMiles(a, b) * ROAD_FACTOR);
-
-const place = (name, addressLine1, city, state, zipCode, lat, lng, isSaved = true) => ({
-  name,
-  addressLine1,
-  city,
-  state,
-  zipCode,
-  isSaved,
-  // A custom stop typed on a request has no distance until an admin fills one in.
-  milesFromCampus: isSaved ? legMiles(CAMPUS, { lat, lng }) : null,
-  coordinates: { lat, lng },
-});
 
 /** Saved places, then three custom stops that requests added. Coordinates are approximate. */
 const PLACES = [
@@ -378,15 +284,10 @@ const PLACES = [
   place("Smith Family Farm", "22150 E Waterloo Rd", "Arcadia", "OK", "73007", 35.695, -97.33, false),
 ];
 
-export const SEED_DESTINATIONS = PLACES.map(({ coordinates, ...fields }) => fields);
-
-const placesByName = Object.fromEntries(PLACES.map((destination) => [destination.name, destination]));
+export const SEED_DESTINATIONS = destinationsOf(PLACES);
 
 /** Estimated round-trip miles from campus through the named stops, in order (seed data only; the app uses Google). */
-export const seedTripMiles = (names) => {
-  const points = [CAMPUS, ...names.map((name) => placesByName[name].coordinates), CAMPUS];
-  return points.slice(1).reduce((total, point, i) => total + legMiles(points[i], point), 0);
-};
+export const seedTripMiles = tripMilesFor(PLACES);
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Vehicle requests (Feature 8)                                                                                        */
@@ -703,40 +604,7 @@ const TECHS = ["maintenance@oc.edu", "hector.alvarez@oc.edu", "multirole@oc.edu"
 /** Who writes down odometer readings between visits. */
 const READERS = ["maintenance@oc.edu", "areaadmin@oc.edu", "hector.alvarez@oc.edu", "jasmine.ortiz@oc.edu"];
 
-const buildHistory = () => {
-  const mileageLogs = [];
-  const serviceLogs = [];
-  let turn = 0;
-
-  for (const [universityId, { visits, readings }] of Object.entries(HISTORY_PLAN)) {
-    const entries = [
-      ...visits.map(([daysAgo, odometerReading, services, need = null]) => ({ daysAgo, odometerReading, services, need })),
-      ...readings.map(([daysAgo, odometerReading]) => ({ daysAgo, odometerReading, services: [] })),
-    ].sort((a, b) => b.daysAgo - a.daysAgo);
-
-    for (const { daysAgo, odometerReading, services, need } of entries) {
-      turn += 1;
-      const visit = services.length > 0;
-      const user = visit ? TECHS[turn % TECHS.length] : READERS[turn % READERS.length];
-      const key = `${universityId}@${daysAgo}`;
-      mileageLogs.push({ key, vehicle: universityId, user, odometerReading, recordedAt: isoDay(-daysAgo) });
-      services.forEach((serviceType) =>
-        serviceLogs.push({
-          vehicle: universityId,
-          serviceType,
-          mileageKey: key,
-          user,
-          servicedAt: isoDay(-daysAgo),
-          maintenanceNeedIndex: need,
-        }),
-      );
-    }
-  }
-
-  return { mileageLogs, serviceLogs };
-};
-
-const HISTORY = buildHistory();
+const HISTORY = buildHistory(HISTORY_PLAN, TECHS, READERS);
 
 export const SEED_MILEAGE_LOGS = HISTORY.mileageLogs;
 export const SEED_SERVICE_LOGS = HISTORY.serviceLogs;
@@ -804,27 +672,48 @@ const THREADS = [
   { need: 4, daysAgo: 12, notes: [["multirole@oc.edu", "Bled the brake lines and replaced the fluid. Back in service."]] },
 ];
 
-export const SEED_NOTES = THREADS.flatMap(({ request, report, need, daysAgo, notes }) =>
-  notes.map(([author, content, isVisible = true], position) => ({
-    ...(request !== undefined && { parentKey: "vehicleRequestId", parent: request }),
-    ...(report !== undefined && { parentKey: "issueReportId", parent: report }),
-    ...(need !== undefined && { parentKey: "maintenanceNeedId", parent: need }),
-    author,
-    content,
-    isVisible,
-    daysAgo,
-    hoursLater: position * 3,
-  })),
-);
+export const SEED_NOTES = notesFrom(THREADS);
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Writing it all                                                                                                      */
 /* ------------------------------------------------------------------------------------------------------------------ */
 
+/** The development dataset, in the shape the writers below take (the demo dataset in demoData.mjs matches it). */
+export const DEV_DATA = {
+  areas: SEED_AREAS,
+  users: SEED_USERS,
+  vehicleTypes: SEED_VEHICLE_TYPES,
+  serviceTypes: SEED_SERVICE_TYPES,
+  instructions: SEED_VEHICLE_TYPE_INSTRUCTIONS,
+  vehicles: SEED_VEHICLES,
+  drivers: SEED_DRIVERS,
+  destinations: SEED_DESTINATIONS,
+  tripMiles: seedTripMiles,
+  requests: SEED_REQUESTS,
+  issueReports: SEED_ISSUE_REPORTS,
+  maintenanceNeeds: SEED_MAINTENANCE_NEEDS,
+  mileageLogs: SEED_MILEAGE_LOGS,
+  serviceLogs: SEED_SERVICE_LOGS,
+  notes: SEED_NOTES,
+};
+
 const byKey = (rows, key) => Object.fromEntries(rows.map((row) => [key(row), row]));
+
+/**
+ * Feature 16's email tables point at requests, vehicles, and users. A database another branch has run against can
+ * have them even where this code has no model, so their rows are cleared by name when the tables exist.
+ */
+const EMAIL_TABLES = ["request_email_recipients", "request_emails"];
 
 /** Records that point at vehicles, requests, or users go before those rows are replaced. */
 const clearSampleTables = async (transaction) => {
+  const tables = (await db.sequelize.getQueryInterface().showAllTables({ transaction })).map((table) =>
+    typeof table === "string" ? table : table.tableName,
+  );
+  for (const table of EMAIL_TABLES.filter((name) => tables.includes(name))) {
+    await db.sequelize.query(`DELETE FROM \`${table}\``, { transaction });
+  }
+
   for (const model of [
     db.note,
     db.serviceLog,
@@ -843,17 +732,17 @@ const clearSampleTables = async (transaction) => {
   }
 };
 
-const seedFleet = async ({ areaIds, transaction }) => {
-  const types = await db.vehicleType.bulkCreate(SEED_VEHICLE_TYPES, { transaction });
+const seedFleet = async ({ data, areaIds, transaction }) => {
+  const types = await db.vehicleType.bulkCreate(data.vehicleTypes, { transaction });
   const typeIds = Object.fromEntries(types.map((type) => [type.name, type.id]));
 
   await db.vehicle.bulkCreate(
-    SEED_VEHICLES.map(({ area, type, ...fields }) => ({ ...fields, areaId: areaIds[area], vehicleTypeId: typeIds[type] })),
+    data.vehicles.map(({ area, type, ...fields }) => ({ ...fields, areaId: areaIds[area], vehicleTypeId: typeIds[type] })),
     { transaction },
   );
-  await db.serviceType.bulkCreate(SEED_SERVICE_TYPES, { transaction });
+  await db.serviceType.bulkCreate(data.serviceTypes, { transaction });
   await db.vehicleTypeInstruction.bulkCreate(
-    SEED_VEHICLE_TYPE_INSTRUCTIONS.map(({ type, area, content }) => ({
+    data.instructions.map(({ type, area, content }) => ({
       vehicleTypeId: typeIds[type],
       areaId: area ? areaIds[area] : null,
       content,
@@ -861,10 +750,10 @@ const seedFleet = async ({ areaIds, transaction }) => {
     { transaction },
   );
 
-  const users = await db.user.findAll({ where: { email: SEED_DRIVERS.map(({ account }) => account).filter(Boolean) }, transaction });
+  const users = await db.user.findAll({ where: { email: data.drivers.map(({ account }) => account).filter(Boolean) }, transaction });
   const userIds = Object.fromEntries(users.map((user) => [user.email, user.id]));
   await db.driver.bulkCreate(
-    SEED_DRIVERS.map(({ account, ...fields }) => ({
+    data.drivers.map(({ account, ...fields }) => ({
       ...fields,
       userId: userIds[account] ?? null,
       approvedAt: fields.status === "approved" ? ago(200) : null,
@@ -872,24 +761,24 @@ const seedFleet = async ({ areaIds, transaction }) => {
     { transaction },
   );
 
-  await db.destination.bulkCreate(SEED_DESTINATIONS, { transaction });
+  await db.destination.bulkCreate(data.destinations, { transaction });
 };
 
 /** Feature 8: each request with its drivers, ordered stops, and vehicles. Returns ids by purpose. */
-const seedRequests = async ({ areaIds, google, transaction }) => {
+const seedRequests = async ({ data, areaIds, google, transaction }) => {
   const users = byKey(await db.user.findAll({ transaction }), (user) => user.email);
   const drivers = byKey(await db.driver.findAll({ transaction }), (row) => `${row.firstName} ${row.lastName}`);
   const destinations = byKey(await db.destination.findAll({ transaction }), (row) => row.name);
   const vehicles = byKey(await db.vehicle.findAll({ transaction }), (row) => row.universityId);
   const ids = {};
 
-  for (const [index, row] of SEED_REQUESTS.entries()) {
+  for (const [index, row] of data.requests.entries()) {
     const { area, requester, purpose, start, end, time, people, status, approver } = row;
     const stops = row.destinations.map((name) => destinations[name]);
     const startAt = tripDate(start, time?.[0]);
     const approved = APPROVED_STATUSES.includes(status);
     // Made a couple of weeks before the trip (or in the last few days, for trips coming up), approved a few days later.
-    const createdAt = start > 0 ? ago((index % 6) + 2) : ago(-start + 14);
+    const createdAt = ago(row.createdDaysAgo ?? (start > 0 ? (index % 6) + 2 : -start + 14));
     const request = await db.vehicleRequest.create(
       {
         userId: users[requester].id,
@@ -899,7 +788,7 @@ const seedRequests = async ({ areaIds, google, transaction }) => {
         endAt: tripDate(end, time?.[1]),
         allDay: !time,
         numberOfPeople: people,
-        estimatedMiles: google ? await estimateMiles(stops) : seedTripMiles(row.destinations),
+        estimatedMiles: google ? await estimateMiles(stops) : data.tripMiles(row.destinations),
         status,
         approverId: approved ? users[approver].id : null,
         approvedAt: approved ? new Date(Math.min(Date.now(), createdAt.getTime() + DAY_MS)) : null,
@@ -928,12 +817,12 @@ const seedRequests = async ({ areaIds, google, transaction }) => {
 };
 
 /** Features 9–13: issue reports, maintenance needs, mileage logs, and service logs. Returns report and need ids in order. */
-const seedOperations = async ({ requestIds, transaction }) => {
+const seedOperations = async ({ data, requestIds, transaction }) => {
   const users = Object.fromEntries((await db.user.findAll({ transaction })).map((user) => [user.email, user.id]));
   const vehicles = Object.fromEntries((await db.vehicle.findAll({ transaction })).map((row) => [row.universityId, row.id]));
 
   const reportIds = [];
-  for (const report of SEED_ISSUE_REPORTS) {
+  for (const report of data.issueReports) {
     const createdAt = ago(report.daysAgo);
     const created = await db.issueReport.create(
       {
@@ -954,7 +843,7 @@ const seedOperations = async ({ requestIds, transaction }) => {
   }
 
   const needIds = [];
-  for (const need of SEED_MAINTENANCE_NEEDS) {
+  for (const need of data.maintenanceNeeds) {
     const createdAt = ago(need.daysAgo);
     const created = await db.maintenanceNeed.create(
       {
@@ -977,7 +866,7 @@ const seedOperations = async ({ requestIds, transaction }) => {
   }
 
   const mileageLogs = await db.mileageLog.bulkCreate(
-    SEED_MILEAGE_LOGS.map((log) => ({
+    data.mileageLogs.map((log) => ({
       vehicleId: vehicles[log.vehicle],
       userId: users[log.user],
       odometerReading: log.odometerReading,
@@ -985,11 +874,11 @@ const seedOperations = async ({ requestIds, transaction }) => {
     })),
     { transaction },
   );
-  const visitLogIds = Object.fromEntries(SEED_MILEAGE_LOGS.map(({ key }, i) => [key, mileageLogs[i].id]));
+  const visitLogIds = Object.fromEntries(data.mileageLogs.map(({ key }, i) => [key, mileageLogs[i].id]));
 
   const serviceTypes = Object.fromEntries((await db.serviceType.findAll({ transaction })).map((type) => [type.name, type.id]));
   await db.serviceLog.bulkCreate(
-    SEED_SERVICE_LOGS.map((log) => ({
+    data.serviceLogs.map((log) => ({
       vehicleId: vehicles[log.vehicle],
       userId: users[log.user],
       serviceTypeId: serviceTypes[log.serviceType],
@@ -1004,10 +893,10 @@ const seedOperations = async ({ requestIds, transaction }) => {
 };
 
 /** Feature 14: note threads, created oldest first so later ids are later replies. */
-const seedNotes = async ({ parents, transaction }) => {
+const seedNotes = async ({ data, parents, transaction }) => {
   const users = Object.fromEntries((await db.user.findAll({ transaction })).map((user) => [user.email, user.id]));
 
-  for (const note of SEED_NOTES) {
+  for (const note of data.notes) {
     const createdAt = ago(note.daysAgo, note.hoursLater);
     await db.note.create(
       {
@@ -1027,13 +916,15 @@ const seedNotes = async ({ parents, transaction }) => {
  * Replace users, sessions, roles, areas, and the sample tables with the seed data in one transaction.
  * `keep` users survive with their sessions and non-area roles (areas are recreated, so area roles can't survive).
  * `google` estimates request mileage with Google Routes (billed) instead of the seed coordinates.
+ * `demo` seeds the demo dataset (Feature 24 US-24.11) instead of the development one.
  * Returns `{ exitCode, message }`.
  */
-export const seed = async ({ keep = [], google = false } = {}) => {
+export const seed = async ({ keep = [], google = false, demo = false } = {}) => {
   if (process.env.NODE_ENV === "production") {
     return { exitCode: 1, message: "Refusing to seed: NODE_ENV is production." };
   }
 
+  const data = demo ? DEMO_DATA : DEV_DATA;
   const keepEmails = keep.map((email) => String(email).trim().toLowerCase()).filter(Boolean);
 
   const kept = await db.sequelize.transaction(async (transaction) => {
@@ -1048,29 +939,32 @@ export const seed = async ({ keep = [], google = false } = {}) => {
     await db.area.destroy({ where: {}, transaction });
 
     const areas = await db.area.bulkCreate(
-      SEED_AREAS.map((name) => ({ name, logo: "" })),
+      data.areas.map((name) => ({ name, logo: "" })),
       { transaction },
     );
     const areaIds = Object.fromEntries(areas.map((area) => [area.name, area.id]));
 
-    for (const { roles, ...fields } of SEED_USERS) {
+    for (const { roles, defaultArea, ...fields } of data.users) {
       if (keepEmails.includes(fields.email)) continue;
-      const user = await db.user.create(fields, { transaction });
+      const user = await db.user.create({ ...fields, defaultAreaId: defaultArea ? areaIds[defaultArea] : null }, { transaction });
       await db.role.bulkCreate(
         roles.map(({ role, area }) => ({ userId: user.id, role, areaId: area ? areaIds[area] : null })),
         { transaction },
       );
     }
 
-    // A team admin kept with --keep still ends up an admin.
-    for (const user of keptUsers.filter(({ email }) => isTeamAdmin(email))) {
-      await db.role.findOrCreate({ where: { userId: user.id, role: "admin", areaId: null }, transaction });
+    // A team admin kept with --keep still ends up an admin (development data only; the demo gives the team other roles).
+    if (!demo) {
+      for (const user of keptUsers.filter(({ email }) => isTeamAdmin(email))) {
+        await db.role.findOrCreate({ where: { userId: user.id, role: "admin", areaId: null }, transaction });
+      }
     }
 
-    await seedFleet({ areaIds, transaction });
-    const requestIds = await seedRequests({ areaIds, google, transaction });
-    const { reportIds, needIds } = await seedOperations({ requestIds, transaction });
+    await seedFleet({ data, areaIds, transaction });
+    const requestIds = await seedRequests({ data, areaIds, google, transaction });
+    const { reportIds, needIds } = await seedOperations({ data, requestIds, transaction });
     await seedNotes({
+      data,
       parents: { vehicleRequestId: requestIds, issueReportId: reportIds, maintenanceNeedId: needIds },
       transaction,
     });
@@ -1082,12 +976,13 @@ export const seed = async ({ keep = [], google = false } = {}) => {
   return {
     exitCode: 0,
     message: [
-      `Seeded ${SEED_AREAS.length} areas and ${SEED_USERS.length} users.`,
-      `Added sample data: ${SEED_VEHICLES.length} vehicles, ${SEED_VEHICLE_TYPES.length} vehicle types,`,
-      `${SEED_SERVICE_TYPES.length} service types, ${SEED_DRIVERS.length} drivers, ${SEED_DESTINATIONS.length} destinations.`,
-      `Added ${SEED_REQUESTS.length} vehicle requests.`,
-      `Added ${SEED_ISSUE_REPORTS.length} issue reports, ${SEED_MAINTENANCE_NEEDS.length} maintenance needs, and ${SEED_MILEAGE_LOGS.length} mileage logs.`,
-      `Added ${SEED_SERVICE_LOGS.length} service logs and ${SEED_NOTES.length} notes.`,
+      demo ? "Seeded the demo data." : "",
+      `Seeded ${data.areas.length} areas and ${data.users.length} users.`,
+      `Added sample data: ${data.vehicles.length} vehicles, ${data.vehicleTypes.length} vehicle types,`,
+      `${data.serviceTypes.length} service types, ${data.drivers.length} drivers, ${data.destinations.length} destinations.`,
+      `Added ${data.requests.length} vehicle requests.`,
+      `Added ${data.issueReports.length} issue reports, ${data.maintenanceNeeds.length} maintenance needs, and ${data.mileageLogs.length} mileage logs.`,
+      `Added ${data.serviceLogs.length} service logs and ${data.notes.length} notes.`,
       kept.length ? `Kept: ${kept.join(", ")}.` : "",
       missing.length ? `Not found (nothing kept): ${missing.join(", ")}.` : "",
     ]
@@ -1104,7 +999,11 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   try {
     const args = process.argv.slice(2);
-    const { exitCode, message } = await seed({ keep: parseKeep(args), google: args.includes("--google") });
+    const { exitCode, message } = await seed({
+      keep: parseKeep(args),
+      google: args.includes("--google"),
+      demo: args.includes("--demo"),
+    });
     (exitCode === 0 ? console.log : console.error)(message);
     process.exitCode = exitCode;
   } catch (err) {

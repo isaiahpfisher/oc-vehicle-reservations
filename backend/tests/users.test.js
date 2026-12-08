@@ -1,6 +1,9 @@
 /**
  * Feature 3 — User Role Management
  * Spec: features/feature-3-user-role-management.md
+ *
+ * Feature 24 — Demo Feedback (US-24.2): users gain a default area, set with PUT /api/users/:id.
+ * Spec: features/feature-24-demo.md
  */
 import request from "supertest";
 import app from "../server.js";
@@ -54,6 +57,7 @@ describe("Feature 3 — User Role Management API", () => {
         lastName: "Smith",
         email: "jane@eagles.oc.edu",
         createdAt: expect.any(String),
+        defaultAreaId: null, // Feature 24 (US-24.2)
         roles: [
           { id: expect.any(Number), role: "area_admin", areaId: athletics.id, area: { id: athletics.id, name: "Athletics" } },
           { id: expect.any(Number), role: "maintenance", areaId: null, area: null },
@@ -190,7 +194,8 @@ describe("Feature 3 — User Role Management API", () => {
       const admin = await signInAdmin();
       const bob = await createUserWithRoles(["maintenance"], { email: "bob@eagles.oc.edu" });
       const cases = [
-        [undefined, "Roles must be an array."],
+        // Feature 24 (US-24.2): a body with neither roles nor a default area changes nothing.
+        [undefined, "Nothing to update."],
         ["admin", "Roles must be an array."],
         [[{ role: "student" }], "Invalid role."],
         [[{ role: "maintenance" }, {}], "Invalid role."],
@@ -396,6 +401,57 @@ describe("Feature 7 — Driver Management API", () => {
         message: "User has mileage logs, issue reports, and maintenance needs and can't be deleted.",
       });
       expect(await db.user.findByPk(userId)).not.toBeNull();
+    });
+  });
+});
+
+describe("Feature 24 — Demo Feedback", () => {
+  describe("US-24.2 — Start a request in my usual area", () => {
+    const putUser = (token, userId, body) => request(app).put(`/api/users/${userId}`).set(bearer(token)).send(body);
+
+    it("API rejects an unknown default area", async () => {
+      const admin = await signInAdmin();
+      const athletics = await createArea("Athletics");
+      const bob = await createUserWithRoles(["maintenance"], { email: "bob@eagles.oc.edu" });
+
+      for (const defaultAreaId of [9999, "abc", -1, 1.5, true, {}]) {
+        const response = await putUser(admin.body.token, bob.body.userId, { defaultAreaId });
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ message: "Invalid default area." });
+      }
+      expect((await db.user.findByPk(bob.body.userId)).defaultAreaId).toBeNull();
+
+      // A valid area saves it and leaves roles alone; null clears it.
+      const saved = await putUser(admin.body.token, bob.body.userId, { defaultAreaId: athletics.id });
+      expect(saved.status).toBe(200);
+      expect(saved.body.defaultAreaId).toBe(athletics.id);
+      expect(await storedRoles(bob.body.userId)).toEqual([{ role: "maintenance", areaId: null }]);
+
+      const read = await request(app).get(`/api/users/${bob.body.userId}`).set(bearer(admin.body.token));
+      expect(read.body.defaultAreaId).toBe(athletics.id);
+
+      const cleared = await putUser(admin.body.token, bob.body.userId, { defaultAreaId: null });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.defaultAreaId).toBeNull();
+
+      // Deleting the area clears it too.
+      await putUser(admin.body.token, bob.body.userId, { defaultAreaId: athletics.id });
+      await request(app).delete(`/api/areas/${athletics.id}`).set(bearer(admin.body.token));
+      expect((await db.user.findByPk(bob.body.userId)).defaultAreaId).toBeNull();
+    });
+
+    it("Only admins can set a default area", async () => {
+      const athletics = await createArea("Athletics");
+      const areaAdmin = await createUserWithRoles([{ role: "area_admin", areaId: athletics.id }], {
+        email: "aa@eagles.oc.edu",
+      });
+      const bob = await registerUser({ email: "bob@eagles.oc.edu" });
+
+      const response = await putUser(areaAdmin.body.token, bob.body.userId, { defaultAreaId: athletics.id });
+      expect(response.status).toBe(403);
+      const self = await putUser(bob.body.token, bob.body.userId, { defaultAreaId: athletics.id });
+      expect(self.status).toBe(403);
+      expect((await db.user.findByPk(bob.body.userId)).defaultAreaId).toBeNull();
     });
   });
 });
