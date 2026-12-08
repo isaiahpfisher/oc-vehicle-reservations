@@ -427,40 +427,40 @@ No new endpoints.
 
 ## Test Coverage Map
 
-| Story   | Scenario                                                | Test file                                | Test name                                                 |
-| ------- | ------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------- |
-| US-24.1 | Review sits above the trip details                      | `frontend/tests/VehicleRequests.test.js` | `Review sits above the trip details`                      |
-| US-24.2 | Admin sets a user's default area                        | `frontend/tests/UserDetails.test.js`     | `Admin sets a user's default area`                        |
-| US-24.2 | API rejects an unknown default area                     | `backend/tests/users.test.js`            | `API rejects an unknown default area`                     |
-| US-24.2 | New request starts in the default area                  | `frontend/tests/VehicleRequests.test.js` | `New request starts in the default area`                  |
-| US-24.3 | Theme text colors meet AAA                              | `frontend/tests/Contrast.test.js`        | `Theme text colors meet AAA`                              |
-| US-24.3 | Borders and icons meet non-text contrast                | `frontend/tests/Contrast.test.js`        | `Borders and icons meet non-text contrast`                |
-| US-24.4 | Requester marks a started trip returned                 | `backend/tests/vehicleRequests.test.js`  | `Requester marks a started trip returned`                 |
-| US-24.4 | Driver-user marks a started trip returned               | `backend/tests/vehicleRequests.test.js`  | `Driver-user marks a started trip returned`               |
-| US-24.4 | Can't mark returned before the trip starts              | `backend/tests/vehicleRequests.test.js`  | `Can't mark returned before the trip starts`              |
-| US-24.4 | Can't mark a non-reserved trip returned                 | `backend/tests/vehicleRequests.test.js`  | `Can't mark a non-reserved trip returned`                 |
-| US-24.4 | Driver-user can't change other statuses or edit         | `backend/tests/vehicleRequests.test.js`  | `Driver-user can't change other statuses or edit`         |
-| US-24.4 | Mark returned, then report an issue                     | `frontend/tests/VehicleRequests.test.js` | `Mark returned, then report an issue`                     |
-| US-24.4 | My Requests lists trips to return                       | `frontend/tests/VehicleRequests.test.js` | `My Requests lists trips to return`                       |
-| US-24.4 | API lists trips I drive with my own                     | `backend/tests/vehicleRequests.test.js`  | `API lists trips I drive with my own`                     |
-| US-24.4 | My Requests shows trips I drive                         | `frontend/tests/VehicleRequests.test.js` | `My Requests shows trips I drive`                         |
-| US-24.6 | Driver picker hides drivers whose license is expired    | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
-| US-24.6 | Selectable drivers are limited to the trip's end date   | `backend/tests/drivers.test.js`          | `Selectable drivers are limited to the trip's end date`   |
-| US-24.6 | Driver picker hides drivers whose license ends mid-trip | `frontend/tests/VehicleRequests.test.js` | `Driver picker hides drivers whose license ends mid-trip` |
-| US-24.7 | Profile has no activity card                            | `frontend/tests/Profile.test.js`         | `Profile has no activity card`                            |
-| US-24.7 | User page has no activity card                          | `frontend/tests/UserDetails.test.js`     | `User page has no activity card`                          |
-| US-24.8 | Sign-up is not in the sidebar                           | `frontend/tests/AppShell.test.js`        | `Sign-up is not in the sidebar`                           |
-| US-24.8 | Profile links to sign-up                                | `frontend/tests/Profile.test.js`         | `Profile links to sign-up`                                |
-| US-24.8 | Phone number is formatted as typed                      | `frontend/tests/DriverSignUp.test.js`    | `Phone number is formatted as typed`                      |
-| US-24.8 | Sign-up saves email and returns to the profile          | `frontend/tests/DriverSignUp.test.js`    | `Sign-up saves email and returns to the profile`          |
-| US-24.8 | API requires a valid email                              | `backend/tests/driverSignUp.test.js`     | `API requires a valid email`                              |
-| US-24.10 | Logging service leaves the need open                   | `frontend/tests/MaintenanceNeeds.test.js` | `Logging service leaves the need open`                   |
-| US-24.10 | Maintenance user updates a need made from an issue report | `backend/tests/maintenanceNeeds.test.js` | `Maintenance user updates a need made from an issue report` |
-| US-24.9 | Add driver pre-fills the user                           | `frontend/tests/UserDetails.test.js`, `frontend/tests/DriverForm.test.js` | `Add driver pre-fills the user`  |
-| US-24.11 | Demo seed gives each team member a demo role           | `backend/tests/seedDemo.test.js`         | `Demo seed gives each team member a demo role`           |
-| US-24.11 | Demo seed has work waiting for each role               | `backend/tests/seedDemo.test.js`         | `Demo seed has work waiting for each role`               |
-| US-24.11 | Demo fleet has few problems                            | `backend/tests/seedDemo.test.js`         | `Demo fleet has few problems`                            |
-| US-24.11 | Google sign-in keeps a team member's role              | `backend/tests/devLogin.test.js`         | `Google sign-in keeps a team member's role`              |
+| Story    | Scenario                                                  | Test file                                                                 | Test name                                                   |
+| -------- | --------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| US-24.1  | Review sits above the trip details                        | `frontend/tests/VehicleRequests.test.js`                                  | `Review sits above the trip details`                        |
+| US-24.2  | Admin sets a user's default area                          | `frontend/tests/UserDetails.test.js`                                      | `Admin sets a user's default area`                          |
+| US-24.2  | API rejects an unknown default area                       | `backend/tests/users.test.js`                                             | `API rejects an unknown default area`                       |
+| US-24.2  | New request starts in the default area                    | `frontend/tests/VehicleRequests.test.js`                                  | `New request starts in the default area`                    |
+| US-24.3  | Theme text colors meet AAA                                | `frontend/tests/Contrast.test.js`                                         | `Theme text colors meet AAA`                                |
+| US-24.3  | Borders and icons meet non-text contrast                  | `frontend/tests/Contrast.test.js`                                         | `Borders and icons meet non-text contrast`                  |
+| US-24.4  | Requester marks a started trip returned                   | `backend/tests/vehicleRequests.test.js`                                   | `Requester marks a started trip returned`                   |
+| US-24.4  | Driver-user marks a started trip returned                 | `backend/tests/vehicleRequests.test.js`                                   | `Driver-user marks a started trip returned`                 |
+| US-24.4  | Can't mark returned before the trip starts                | `backend/tests/vehicleRequests.test.js`                                   | `Can't mark returned before the trip starts`                |
+| US-24.4  | Can't mark a non-reserved trip returned                   | `backend/tests/vehicleRequests.test.js`                                   | `Can't mark a non-reserved trip returned`                   |
+| US-24.4  | Driver-user can't change other statuses or edit           | `backend/tests/vehicleRequests.test.js`                                   | `Driver-user can't change other statuses or edit`           |
+| US-24.4  | Mark returned, then report an issue                       | `frontend/tests/VehicleRequests.test.js`                                  | `Mark returned, then report an issue`                       |
+| US-24.4  | My Requests lists trips to return                         | `frontend/tests/VehicleRequests.test.js`                                  | `My Requests lists trips to return`                         |
+| US-24.4  | API lists trips I drive with my own                       | `backend/tests/vehicleRequests.test.js`                                   | `API lists trips I drive with my own`                       |
+| US-24.4  | My Requests shows trips I drive                           | `frontend/tests/VehicleRequests.test.js`                                  | `My Requests shows trips I drive`                           |
+| US-24.6  | Driver picker hides drivers whose license is expired      | `backend/tests/drivers.test.js`                                           | `Selectable drivers are limited to the trip's end date`     |
+| US-24.6  | Selectable drivers are limited to the trip's end date     | `backend/tests/drivers.test.js`                                           | `Selectable drivers are limited to the trip's end date`     |
+| US-24.6  | Driver picker hides drivers whose license ends mid-trip   | `frontend/tests/VehicleRequests.test.js`                                  | `Driver picker hides drivers whose license ends mid-trip`   |
+| US-24.7  | Profile has no activity card                              | `frontend/tests/Profile.test.js`                                          | `Profile has no activity card`                              |
+| US-24.7  | User page has no activity card                            | `frontend/tests/UserDetails.test.js`                                      | `User page has no activity card`                            |
+| US-24.8  | Sign-up is not in the sidebar                             | `frontend/tests/AppShell.test.js`                                         | `Sign-up is not in the sidebar`                             |
+| US-24.8  | Profile links to sign-up                                  | `frontend/tests/Profile.test.js`                                          | `Profile links to sign-up`                                  |
+| US-24.8  | Phone number is formatted as typed                        | `frontend/tests/DriverSignUp.test.js`                                     | `Phone number is formatted as typed`                        |
+| US-24.8  | Sign-up saves email and returns to the profile            | `frontend/tests/DriverSignUp.test.js`                                     | `Sign-up saves email and returns to the profile`            |
+| US-24.8  | API requires a valid email                                | `backend/tests/driverSignUp.test.js`                                      | `API requires a valid email`                                |
+| US-24.10 | Logging service leaves the need open                      | `frontend/tests/MaintenanceNeeds.test.js`                                 | `Logging service leaves the need open`                      |
+| US-24.10 | Maintenance user updates a need made from an issue report | `backend/tests/maintenanceNeeds.test.js`                                  | `Maintenance user updates a need made from an issue report` |
+| US-24.9  | Add driver pre-fills the user                             | `frontend/tests/UserDetails.test.js`, `frontend/tests/DriverForm.test.js` | `Add driver pre-fills the user`                             |
+| US-24.11 | Demo seed gives each team member a demo role              | `backend/tests/seedDemo.test.js`                                          | `Demo seed gives each team member a demo role`              |
+| US-24.11 | Demo seed has work waiting for each role                  | `backend/tests/seedDemo.test.js`                                          | `Demo seed has work waiting for each role`                  |
+| US-24.11 | Demo fleet has few problems                               | `backend/tests/seedDemo.test.js`                                          | `Demo fleet has few problems`                               |
+| US-24.11 | Google sign-in keeps a team member's role                 | `backend/tests/devLogin.test.js`                                          | `Google sign-in keeps a team member's role`                 |
 
 Earlier features' tests that this feature changes get a comment naming the US-24 story: Feature 20's sign-up nav link and phone format, Feature 3's `PUT /api/users/:id` body and FR-017 team admin sign-in, Feature 8's `GET /api/me/requests` (FR-002), and Feature 21's activity card (US-21.2).
 
